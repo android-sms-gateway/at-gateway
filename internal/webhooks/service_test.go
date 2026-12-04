@@ -1,6 +1,7 @@
 package webhooks_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -239,7 +240,7 @@ func TestReplace_MatchingLocalDeviceIDAccepted(t *testing.T) {
 	ctx := context.Background()
 	localID := devicesSvc.Get().ID
 
-	webhook := newWebhookDTO("w-local", &localID, "https://example.com/hook", smsgateway.WebhookEventSmsSent)
+	webhook := newWebhookDTO("w-local", &localID, "https://example.com/hook", "sms:sent")
 	if err := svc.Replace(ctx, webhook); err != nil {
 		t.Fatalf("replace with local device id: %v", err)
 	}
@@ -366,7 +367,7 @@ func TestReplace_UpsertByGeneratedID(t *testing.T) {
 		t.Fatalf("first replace: %v", err)
 	}
 
-	second := newWebhookDTO(first.ID, nil, "https://example.com/second", smsgateway.WebhookEventSmsSent)
+	second := newWebhookDTO(first.ID, nil, "https://example.com/second", "sms:sent")
 	if err := svc.Replace(ctx, second); err != nil {
 		t.Fatalf("second replace: %v", err)
 	}
@@ -384,8 +385,8 @@ func TestReplace_UpsertByGeneratedID(t *testing.T) {
 	if got[0].URL != "https://example.com/second" {
 		t.Fatalf("upserted URL = %q, want refreshed second url", got[0].URL)
 	}
-	if got[0].Event != smsgateway.WebhookEventSmsSent {
-		t.Fatalf("upserted Event = %q, want %q", got[0].Event, smsgateway.WebhookEventSmsSent)
+	if got[0].Event != "sms:sent" {
+		t.Fatalf("upserted Event = %q, want %q", got[0].Event, "sms:sent")
 	}
 }
 
@@ -427,7 +428,7 @@ func TestSelect_DeviceIDPresent(t *testing.T) {
 		event smsgateway.WebhookEvent
 	}{
 		{"sms received", "https://example.com/a", smsgateway.WebhookEventSmsReceived},
-		{"sms sent", "http://127.0.0.1:9099/b", smsgateway.WebhookEventSmsSent},
+		{"sms sent", "http://127.0.0.1:9099/b", "sms:sent"},
 		{"mms batch downloaded", "https://example.com/c", smsgateway.WebhookEventMmsBatchDownloaded},
 	}
 
@@ -484,7 +485,7 @@ func TestSelect_DeviceIDNullWhenUnscoped(t *testing.T) {
 		event smsgateway.WebhookEvent
 	}{
 		{"sms received", "https://example.com/a", smsgateway.WebhookEventSmsReceived},
-		{"sms sent", "http://127.0.0.1:9099/b", smsgateway.WebhookEventSmsSent},
+		{"sms sent", "http://127.0.0.1:9099/b", "sms:sent"},
 		{"system ping", "https://example.com/ping", smsgateway.WebhookEventSystemPing},
 	}
 
@@ -523,11 +524,11 @@ func TestDelete_Idempotent(t *testing.T) {
 	svc, _ := newService(t)
 	ctx := context.Background()
 
-	kept := newWebhookDTO("w-kept", nil, "https://example.com/kept", smsgateway.WebhookEventSmsSent)
+	kept := newWebhookDTO("w-kept", nil, "https://example.com/kept", "sms:sent")
 	if err := svc.Replace(ctx, kept); err != nil {
 		t.Fatalf("replace kept: %v", err)
 	}
-	removed := newWebhookDTO("w-gone", nil, "https://example.com/gone", smsgateway.WebhookEventSmsFailed)
+	removed := newWebhookDTO("w-gone", nil, "https://example.com/gone", "sms:failed")
 	if err := svc.Replace(ctx, removed); err != nil {
 		t.Fatalf("replace removed: %v", err)
 	}
@@ -602,7 +603,7 @@ func TestEmitSmsSent_BuildsOneEnvelopePerMatchingWebhook(t *testing.T) {
 		{id: "emit-two", url: "https://example.com/two"},
 	}
 	for _, item := range registered {
-		webhook := newWebhookDTO(item.id, nil, item.url, smsgateway.WebhookEventSmsSent)
+		webhook := newWebhookDTO(item.id, nil, item.url, "sms:sent")
 		if err := svc.Replace(ctx, webhook); err != nil {
 			t.Fatalf("replace %s: %v", item.id, err)
 		}
@@ -619,7 +620,7 @@ func TestEmitSmsSent_BuildsOneEnvelopePerMatchingWebhook(t *testing.T) {
 	at := time.Date(2026, time.September, 25, 12, 0, 0, 0, time.UTC)
 	recipient := "+79990009999"
 	simNumber := uint8(2)
-	svc.EmitSmsSent(webhooks.MessageEvent{
+	svc.EmitMessageSent(webhooks.MessageEvent{
 		MessageID:   "message-1",
 		PhoneNumber: "+79990001234",
 		Sender:      "+79990009999",
@@ -669,8 +670,8 @@ func TestEmitSmsSent_BuildsOneEnvelopePerMatchingWebhook(t *testing.T) {
 		if got, _ := envelope["webhookId"].(string); got != want.id {
 			t.Errorf("envelope webhookId = %q, want %q", got, want.id)
 		}
-		if got, _ := envelope["event"].(string); got != smsgateway.WebhookEventSmsSent {
-			t.Errorf("envelope event = %q, want %q", got, smsgateway.WebhookEventSmsSent)
+		if got, _ := envelope["event"].(string); got != "sms:sent" {
+			t.Errorf("envelope event = %q, want %q", got, "sms:sent")
 		}
 		if got, _ := envelope["deviceId"].(string); got != localID {
 			t.Errorf("envelope deviceId = %q, want local device %q", got, localID)
@@ -720,38 +721,38 @@ func TestMessageEventMethods_MapToEventAndTimestamp(t *testing.T) {
 	}{
 		{
 			name:           "sent",
-			event:          smsgateway.WebhookEventSmsSent,
+			event:          "sms:sent",
 			timestampField: "sentAt",
 			reason:         "",
 			emit: func(svc *webhooks.Service, event webhooks.MessageEvent) {
-				svc.EmitSmsSent(event)
+				svc.EmitMessageSent(event)
 			},
 		},
 		{
 			name:           "delivered",
-			event:          smsgateway.WebhookEventSmsDelivered,
+			event:          "sms:delivered",
 			timestampField: "deliveredAt",
 			reason:         "",
 			emit: func(svc *webhooks.Service, event webhooks.MessageEvent) {
-				svc.EmitSmsDelivered(event)
+				svc.EmitMessageDelivered(event)
 			},
 		},
 		{
 			name:           "failed",
-			event:          smsgateway.WebhookEventSmsFailed,
+			event:          "sms:failed",
 			timestampField: "failedAt",
 			reason:         "modem unavailable",
 			emit: func(svc *webhooks.Service, event webhooks.MessageEvent) {
-				svc.EmitSmsFailed(event, "modem unavailable")
+				svc.EmitMessageFailed(event, "modem unavailable")
 			},
 		},
 		{
 			name:           "cancelled",
-			event:          smsgateway.WebhookEventSmsCancelled,
+			event:          "sms:cancelled",
 			timestampField: "cancelledAt",
 			reason:         "",
 			emit: func(svc *webhooks.Service, event webhooks.MessageEvent) {
-				svc.EmitSmsCancelled(event)
+				svc.EmitMessageCancelled(event)
 			},
 		},
 	}
@@ -858,6 +859,128 @@ func TestMessageEventMethods_MapToEventAndTimestamp(t *testing.T) {
 	}
 }
 
+// TestMessageEventMethods_EmitLegacyAndNewEventNames pins strategy B at the
+// emitter layer: external callers invoke only EmitMessage*, and each method
+// emits both its message:* event and the matching legacy sms:* event internally.
+// One call queues exactly two envelopes, matched by exact event equality.
+func TestMessageEventMethods_EmitLegacyAndNewEventNames(t *testing.T) {
+	t.Parallel()
+
+	at := time.Date(2026, time.September, 25, 12, 0, 0, 0, time.UTC)
+	event := webhooks.MessageEvent{
+		MessageID:   "message-1",
+		PhoneNumber: "+79990001234",
+		Sender:      "+79990008888",
+		At:          at,
+	}
+
+	tests := []struct {
+		name   string
+		legacy smsgateway.WebhookEvent
+		modern smsgateway.WebhookEvent
+		emit   func(*webhooks.Service, webhooks.MessageEvent)
+	}{
+		{
+			name:   "sent",
+			legacy: "sms:sent",
+			modern: smsgateway.WebhookEventMessageSent,
+			emit:   func(svc *webhooks.Service, e webhooks.MessageEvent) { svc.EmitMessageSent(e) },
+		},
+		{
+			name:   "delivered",
+			legacy: "sms:delivered",
+			modern: smsgateway.WebhookEventMessageDelivered,
+			emit:   func(svc *webhooks.Service, e webhooks.MessageEvent) { svc.EmitMessageDelivered(e) },
+		},
+		{
+			name:   "failed",
+			legacy: "sms:failed",
+			modern: smsgateway.WebhookEventMessageFailed,
+			emit:   func(svc *webhooks.Service, e webhooks.MessageEvent) { svc.EmitMessageFailed(e, "modem unavailable") },
+		},
+		{
+			name:   "cancelled",
+			legacy: "sms:cancelled",
+			modern: smsgateway.WebhookEventMessageCancelled,
+			emit:   func(svc *webhooks.Service, e webhooks.MessageEvent) { svc.EmitMessageCancelled(e) },
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			svc, _, repo := newServiceFixture(t, webhooks.Config{
+				RetryCount: 0,
+				SigningKey: testFixtureSigningKey,
+				Queue: webhooks.QueueConfig{
+					BatchSize:              0,
+					RequestTimeout:         0,
+					DialTimeout:            0,
+					RetryBaseDelay:         0,
+					IdleDelay:              0,
+					StuckProcessingTimeout: 0,
+					CleanupRetention:       0,
+				},
+			})
+			ctx := context.Background()
+			for _, reg := range []struct {
+				id    string
+				event smsgateway.WebhookEvent
+			}{
+				{"legacy-" + tt.name, tt.legacy},
+				{"message-" + tt.name, tt.modern},
+			} {
+				if err := svc.Replace(
+					ctx,
+					newWebhookDTO(reg.id, nil, "https://example.com/"+reg.id, reg.event),
+				); err != nil {
+					t.Fatalf("replace %s: %v", reg.id, err)
+				}
+			}
+
+			tt.emit(svc, event)
+
+			items, err := repo.DueItems(ctx, time.Now().Add(time.Hour), 10)
+			if err != nil {
+				t.Fatalf("read queued items: %v", err)
+			}
+			if len(items) != 2 {
+				t.Fatalf("queued items = %d, want 2", len(items))
+			}
+
+			got := map[smsgateway.WebhookEvent]int{}
+			payloads := map[smsgateway.WebhookEvent]json.RawMessage{}
+			for _, item := range items {
+				var envelope struct {
+					Event   smsgateway.WebhookEvent `json:"event"`
+					Payload json.RawMessage         `json:"payload"`
+				}
+				if decodeErr := json.Unmarshal([]byte(item.Payload), &envelope); decodeErr != nil {
+					t.Fatalf("decode envelope: %v", decodeErr)
+				}
+				got[envelope.Event]++
+				payloads[envelope.Event] = envelope.Payload
+			}
+			if len(got) != 2 {
+				t.Fatalf("emitted events = %v, want legacy %q and new %q", got, tt.legacy, tt.modern)
+			}
+			for _, want := range []smsgateway.WebhookEvent{tt.legacy, tt.modern} {
+				if got[want] != 1 {
+					t.Errorf("event %q count = %d, want 1", want, got[want])
+				}
+			}
+			if !bytes.Equal(payloads[tt.legacy], payloads[tt.modern]) {
+				t.Errorf(
+					"payload bytes differ: legacy=%s, new=%s",
+					payloads[tt.legacy],
+					payloads[tt.modern],
+				)
+			}
+		})
+	}
+}
+
 // TestEmitSmsSent_NoMatchesPerformsNoQueueWrites pins the empty-registry and event
 // mismatch boundary: emission performs a registry read but creates no queue rows.
 func TestEmitSmsSent_NoMatchesPerformsNoQueueWrites(t *testing.T) {
@@ -887,7 +1010,7 @@ func TestEmitSmsSent_NoMatchesPerformsNoQueueWrites(t *testing.T) {
 		t.Fatalf("replace webhook: %v", err)
 	}
 
-	svc.EmitSmsSent(webhooks.MessageEvent{
+	svc.EmitMessageSent(webhooks.MessageEvent{
 		MessageID:   "",
 		PhoneNumber: "",
 		Sender:      "",
@@ -929,12 +1052,12 @@ func TestEmit_SwallowsPayloadMarshalError(t *testing.T) {
 		"marshal-error",
 		nil,
 		"https://example.com/hook",
-		smsgateway.WebhookEventSmsSent,
+		"sms:sent",
 	)); err != nil {
 		t.Fatalf("replace webhook: %v", err)
 	}
 
-	svc.EmitForTest(smsgateway.WebhookEventSmsSent, func() {})
+	svc.EmitForTest("sms:sent", func() {})
 
 	items, err := repo.DueItems(ctx, time.Now().Add(time.Hour), 10)
 	if err != nil {

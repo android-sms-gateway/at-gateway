@@ -155,7 +155,7 @@ func (s *Service) Cancel(ctx context.Context, extID string) (*Message, error) {
 			continue
 		}
 
-		s.webhooksSvc.EmitSmsCancelled(s.messageEvent(message, recipient, now))
+		s.webhooksSvc.EmitMessageCancelled(s.messageEvent(message, recipient, now))
 	}
 
 	return message, nil
@@ -256,9 +256,9 @@ func (s *Service) handleDeliveryReport(ctx context.Context, report modem.Deliver
 		}
 
 		if state == smsgateway.ProcessingStateDelivered {
-			s.webhooksSvc.EmitSmsDelivered(s.messageEvent(message, recipient, now))
+			s.webhooksSvc.EmitMessageDelivered(s.messageEvent(message, recipient, now))
 		} else {
-			s.webhooksSvc.EmitSmsFailed(s.messageEvent(message, recipient, now), reason)
+			s.webhooksSvc.EmitMessageFailed(s.messageEvent(message, recipient, now), reason)
 		}
 		break
 	}
@@ -402,7 +402,7 @@ func (s *Service) processRecipient(
 		return smsgateway.ProcessingStateFailed, err
 	}
 
-	s.webhooksSvc.EmitSmsSent(s.messageEvent(message, recipient, time.Now().UTC()))
+	s.webhooksSvc.EmitMessageSent(s.messageEvent(message, recipient, time.Now().UTC()))
 
 	return smsgateway.ProcessingStateSent, nil
 }
@@ -422,7 +422,7 @@ func (s *Service) failRecipient(
 		return smsgateway.ProcessingStateFailed, err
 	}
 
-	s.webhooksSvc.EmitSmsFailed(s.messageEvent(message, recipient, time.Now().UTC()), reason)
+	s.webhooksSvc.EmitMessageFailed(s.messageEvent(message, recipient, time.Now().UTC()), reason)
 
 	return smsgateway.ProcessingStateFailed, nil
 }

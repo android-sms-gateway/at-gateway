@@ -37,6 +37,7 @@ func messageToState(m *messages.Message) smsgateway.MessageState {
 	return smsgateway.MessageState{
 		ID:          m.ID,
 		DeviceID:    m.DeviceID,
+		CreatedAt:   m.States[string(smsgateway.ProcessingStatePending)],
 		State:       m.State,
 		IsHashed:    m.IsHashed,
 		IsEncrypted: m.IsEncrypted,

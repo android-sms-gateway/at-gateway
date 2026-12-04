@@ -2,8 +2,10 @@ github.com/KyleBanks/depth v1.2.1 h1:5h8fQADFrWtarTdtDudMmGsC7GPbOAu6RVB3ffsVFHc
 github.com/KyleBanks/depth v1.2.1/go.mod h1:jzSb9d0L43HxTQfT+oSA1EEp2q+ne2uh6XgeJcm8brE=
 github.com/alexlast/bunzap v0.1.0 h1:GfFAuLfGGmyPAKVpEtNMzTdi4qCNi+1MzhfII7wpao8=
 github.com/alexlast/bunzap v0.1.0/go.mod h1:j73jUB7k/V2Sd+P0lKGmwG5pFA0z7UiuqgGxzgwCvW8=
-github.com/android-sms-gateway/client-go v1.15.1-0.20260917021739-cf61f14bbeff h1:dcsn8TPPeRTKqaQOZVQiZ+BRustPNzt3k6wRzPF92/0=
-github.com/android-sms-gateway/client-go v1.15.1-0.20260917021739-cf61f14bbeff/go.mod h1:DQsReciU1xcaVW3T5Z2bqslNdsAwCFCtghawmA6g6L4=
+github.com/android-sms-gateway/client-go v1.19.2-0.20261130042818-e90d97d0adf8 h1:P7cjPnizooCQ211Z1HUFD8uW+TIX2jd7/oukN8TvTts=
+github.com/android-sms-gateway/client-go v1.19.2-0.20261130042818-e90d97d0adf8/go.mod h1:DQsReciU1xcaVW3T5Z2bqslNdsAwCFCtghawmA6g6L4=
+github.com/android-sms-gateway/client-go v1.20.0 h1:GTrlw3HWBTMGjN0d0fjIum69j9aVBTWuZ3DiI5wURvI=
+github.com/android-sms-gateway/client-go v1.20.0/go.mod h1:DQsReciU1xcaVW3T5Z2bqslNdsAwCFCtghawmA6g6L4=
 github.com/andybalholm/brotli v1.2.2 h1:HzTuoo2ErYQqf5qvcJInB8uvqSVxRttzkFexPWtnceM=
 github.com/andybalholm/brotli v1.2.2/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
 github.com/ansrivas/fiberprometheus/v2 v2.17.0 h1:p0gqs5LsSCWGoSFF44fCJkyU+XcE6TLRqEMu80b2iCo=
