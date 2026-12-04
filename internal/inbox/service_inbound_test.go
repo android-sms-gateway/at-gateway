@@ -217,7 +217,7 @@ func TestInbound_SinglePartEmitsOneSignedPayload(t *testing.T) {
 
 	f := newInboundFixture(t, inbox.Config{ReassemblyTimeout: 0, SweepInterval: 0})
 	f.registerWebhook(t, "text", smsgateway.WebhookEventSmsReceived)
-	f.registerWebhook(t, "other", smsgateway.WebhookEventSmsSent)
+	f.registerWebhook(t, "other", "sms:sent")
 
 	f.service.HandleInboundPartForTest(textPart("hello"), inboundBase())
 

@@ -90,7 +90,7 @@ func TestEmitSystemPing_NoMatchingWebhookWritesNoQueueRows(t *testing.T) {
 		"other-event",
 		nil,
 		"https://example.com/other",
-		smsgateway.WebhookEventSmsSent,
+		"sms:sent",
 	)); err != nil {
 		t.Fatalf("replace webhook: %v", err)
 	}

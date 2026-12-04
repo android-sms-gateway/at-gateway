@@ -249,7 +249,7 @@ func TestEmitAppStarted_NoRegisteredWebhookStoresNothing(t *testing.T) {
 		{name: "empty registry", events: nil},
 		{
 			name:   "only other events registered",
-			events: []smsgateway.WebhookEvent{smsgateway.WebhookEventSmsSent, smsgateway.WebhookEventSystemPing},
+			events: []smsgateway.WebhookEvent{"sms:sent", smsgateway.WebhookEventSystemPing},
 		},
 	}
 

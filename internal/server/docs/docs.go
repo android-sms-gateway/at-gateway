@@ -953,6 +953,12 @@ const docTemplate = `{
                     "type": "string",
                     "example": "PyDmBQZZXYmyxMwED8Fzy"
                 },
+                "keyVersion": {
+                    "description": "Key version for rotation tracking",
+                    "type": "integer",
+                    "minimum": 1,
+                    "example": 1
+                },
                 "lastSeen": {
                     "description": "Time at which the device was last seen, read only.",
                     "type": "string",
@@ -963,12 +969,26 @@ const docTemplate = `{
                     "type": "string",
                     "example": "My Device"
                 },
+                "publicKey": {
+                    "description": "Base64-encoded RSA public key for E2E encryption (nullable)",
+                    "type": "string",
+                    "example": "MIIBIjANBgkqh..."
+                },
                 "simCards": {
                     "description": "List of SIM cards in the device.",
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/smsgateway.SimCard"
                     }
+                },
+                "state": {
+                    "description": "Device state, read only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/smsgateway.DeviceState"
+                        }
+                    ],
+                    "example": "Active"
                 },
                 "updatedAt": {
                     "description": "Time at which the device was last updated, read only.",
@@ -1038,6 +1058,17 @@ const docTemplate = `{
                 }
             }
         },
+        "smsgateway.DeviceState": {
+            "type": "string",
+            "enum": [
+                "Active",
+                "Disabled"
+            ],
+            "x-enum-varnames": [
+                "DeviceStateActive",
+                "DeviceStateDisabled"
+            ]
+        },
         "smsgateway.ErrorResponse": {
             "type": "object",
             "properties": {
@@ -1058,12 +1089,19 @@ const docTemplate = `{
         "smsgateway.GetMessageResponse": {
             "type": "object",
             "required": [
+                "createdAt",
                 "deviceId",
                 "id",
                 "recipients",
                 "state"
             ],
             "properties": {
+                "createdAt": {
+                    "description": "Message creation time",
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2020-01-01T00:00:00Z"
+                },
                 "dataMessage": {
                     "description": "Present only when ` + "`" + `includeContent=true` + "`" + ` and the message type is data.",
                     "allOf": [
@@ -1120,7 +1158,9 @@ const docTemplate = `{
                 },
                 "scheduleAt": {
                     "description": "Scheduled delivery time, if set",
-                    "type": "string"
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2020-01-01T08:30:00Z"
                 },
                 "state": {
                     "description": "State",
@@ -1157,6 +1197,31 @@ const docTemplate = `{
                 "hash": {
                     "type": "string",
                     "example": "1d4b6e3b1b6e3b1b6e3b1b6e3b1b6e3b1b6e3b1b"
+                }
+            }
+        },
+        "smsgateway.InboxAttachment": {
+            "type": "object",
+            "properties": {
+                "contentType": {
+                    "description": "Attachment MIME type",
+                    "type": "string",
+                    "example": "image/jpeg"
+                },
+                "name": {
+                    "description": "Attachment file name",
+                    "type": "string",
+                    "example": "photo.jpg"
+                },
+                "partId": {
+                    "description": "Attachment part ID",
+                    "type": "integer",
+                    "example": 1
+                },
+                "size": {
+                    "description": "Attachment file size",
+                    "type": "integer",
+                    "example": 102400
                 }
             }
         },
@@ -1224,6 +1289,13 @@ const docTemplate = `{
                 "type"
             ],
             "properties": {
+                "attachments": {
+                    "description": "MMS attachments",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/smsgateway.InboxAttachment"
+                    }
+                },
                 "contentPreview": {
                     "description": "Message body preview or metadata",
                     "type": "string",
@@ -1236,9 +1308,14 @@ const docTemplate = `{
                     "example": "2020-01-01T00:00:00Z"
                 },
                 "id": {
-                    "description": "Incoming message ID",
+                    "description": "Inbox message ID",
                     "type": "string",
                     "example": "PyDmBQZZXYmyxMwED8Fzy"
+                },
+                "isEncrypted": {
+                    "description": "Whether the message is encrypted",
+                    "type": "boolean",
+                    "example": true
                 },
                 "recipient": {
                     "description": "Recipient phone number on the device",
@@ -1246,7 +1323,7 @@ const docTemplate = `{
                     "example": "+79990001234"
                 },
                 "sender": {
-                    "description": "Incoming sender phone number",
+                    "description": "Inbox sender phone number",
                     "type": "string",
                     "example": "+79990001234"
                 },
@@ -1448,12 +1525,19 @@ const docTemplate = `{
         "smsgateway.MessageState": {
             "type": "object",
             "required": [
+                "createdAt",
                 "deviceId",
                 "id",
                 "recipients",
                 "state"
             ],
             "properties": {
+                "createdAt": {
+                    "description": "Message creation time",
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2020-01-01T00:00:00Z"
+                },
                 "dataMessage": {
                     "description": "Present only when ` + "`" + `includeContent=true` + "`" + ` and the message type is data.",
                     "allOf": [
@@ -1510,7 +1594,9 @@ const docTemplate = `{
                 },
                 "scheduleAt": {
                     "description": "Scheduled delivery time, if set",
-                    "type": "string"
+                    "type": "string",
+                    "format": "date-time",
+                    "example": "2020-01-01T08:30:00Z"
                 },
                 "state": {
                     "description": "State",
@@ -1649,7 +1735,7 @@ const docTemplate = `{
                 "phoneNumber": {
                     "description": "Phone number or first 16 symbols of SHA256 hash",
                     "type": "string",
-                    "maxLength": 128,
+                    "maxLength": 512,
                     "minLength": 1,
                     "example": "79990001234"
                 },
@@ -1938,6 +2024,10 @@ const docTemplate = `{
                 "sms:delivered",
                 "sms:failed",
                 "sms:cancelled",
+                "message:sent",
+                "message:delivered",
+                "message:failed",
+                "message:cancelled",
                 "system:ping",
                 "mms:received",
                 "mms:downloaded",
@@ -1949,6 +2039,10 @@ const docTemplate = `{
             ],
             "x-enum-comments": {
                 "WebhookEventAppStarted": "Triggered when the application is started.",
+                "WebhookEventMessageCancelled": "Triggered when a message is cancelled.",
+                "WebhookEventMessageDelivered": "Triggered when a message is delivered.",
+                "WebhookEventMessageFailed": "Triggered when message processing fails.",
+                "WebhookEventMessageSent": "Triggered when a message is sent.",
                 "WebhookEventMmsBatchDownloaded": "Triggered when a batch of MMS messages is downloaded.",
                 "WebhookEventMmsBatchReceived": "Triggered when a batch of MMS messages is received.",
                 "WebhookEventMmsDownloaded": "Triggered when an MMS is downloaded.",
@@ -1970,6 +2064,10 @@ const docTemplate = `{
                 "Triggered when an SMS is delivered.",
                 "Triggered when an SMS processing fails.",
                 "Triggered when an SMS is cancelled.",
+                "Triggered when a message is sent.",
+                "Triggered when a message is delivered.",
+                "Triggered when message processing fails.",
+                "Triggered when a message is cancelled.",
                 "Triggered when the device pings the server.",
                 "Triggered when an MMS is received.",
                 "Triggered when an MMS is downloaded.",
@@ -1986,6 +2084,10 @@ const docTemplate = `{
                 "WebhookEventSmsDelivered",
                 "WebhookEventSmsFailed",
                 "WebhookEventSmsCancelled",
+                "WebhookEventMessageSent",
+                "WebhookEventMessageDelivered",
+                "WebhookEventMessageFailed",
+                "WebhookEventMessageCancelled",
                 "WebhookEventSystemPing",
                 "WebhookEventMmsReceived",
                 "WebhookEventMmsDownloaded",

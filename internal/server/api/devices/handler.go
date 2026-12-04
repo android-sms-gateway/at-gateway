@@ -54,12 +54,17 @@ func (h *Handler) list(c *fiber.Ctx) error {
 	return c.JSON(
 		[]smsgateway.Device{
 			{
+				VersionedPublicKey: smsgateway.VersionedPublicKey{
+					PublicKey:  nil,
+					KeyVersion: nil,
+				},
 				ID:        device.ID,
 				Name:      device.Name,
 				CreatedAt: device.CreatedAt,
 				UpdatedAt: device.CreatedAt,
 				DeletedAt: nil,
 				LastSeen:  time.Now(),
+				State:     smsgateway.DeviceStateActive,
 				SimCards: []smsgateway.SimCard{{
 					SlotIndex:   0,
 					SimNumber:   1,
