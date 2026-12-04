@@ -503,7 +503,7 @@ func TestReplaceThenSelect_RoundTrip(t *testing.T) {
 	repo, _, _ := newPersistence(t)
 	ctx := context.Background()
 
-	first := newWebhook("w1", "dev-1", "https://example.com/hook", smsgateway.WebhookEventSmsSent)
+	first := newWebhook("w1", "dev-1", "https://example.com/hook", "sms:sent")
 	second := newWebhook(
 		"w2",
 		"PyDmBQZZXYmyxMwED8Fzy",
@@ -542,7 +542,7 @@ func TestReplaceThenSelect_NullDeviceIDRoundTrip(t *testing.T) {
 	repo, _, bunDB := newPersistence(t)
 	ctx := context.Background()
 
-	scoped := newWebhook("w1", "dev-1", "https://example.com/scoped", smsgateway.WebhookEventSmsSent)
+	scoped := newWebhook("w1", "dev-1", "https://example.com/scoped", "sms:sent")
 	unscoped := newWebhook("w1", "", "https://example.com/all", smsgateway.WebhookEventSmsReceived)
 
 	if err := repo.Replace(ctx, scoped); err != nil {
@@ -604,7 +604,7 @@ func TestReplace_UpsertByExtID(t *testing.T) {
 	repo, _, bunDB := newPersistence(t)
 	ctx := context.Background()
 
-	original := newWebhook("w1", "dev-original", "https://example.com/first", smsgateway.WebhookEventSmsSent)
+	original := newWebhook("w1", "dev-original", "https://example.com/first", "sms:sent")
 	if err := repo.Replace(ctx, original); err != nil {
 		t.Fatalf("first replace: %v", err)
 	}
@@ -627,7 +627,7 @@ func TestReplace_UpsertByExtID(t *testing.T) {
 		t.Fatal("first row created_at empty")
 	}
 
-	updated := newWebhook("w1", "dev-updated", "https://example.com/second", smsgateway.WebhookEventSmsDelivered)
+	updated := newWebhook("w1", "dev-updated", "https://example.com/second", "sms:delivered")
 	for i := range 3 {
 		if err := repo.Replace(ctx, updated); err != nil {
 			t.Fatalf("repeat replace %d: %v", i, err)
@@ -684,7 +684,7 @@ func TestSelectByEvent_Filters(t *testing.T) {
 	repo, _, _ := newPersistence(t)
 	ctx := context.Background()
 
-	sent := newWebhook("w-sent", "dev-a", "https://example.com/sent", smsgateway.WebhookEventSmsSent)
+	sent := newWebhook("w-sent", "dev-a", "https://example.com/sent", "sms:sent")
 	received := newWebhook("w-rcv", "dev-b", "https://example.com/received", smsgateway.WebhookEventSmsReceived)
 	batch := newWebhook("w-batch", "dev-c", "https://example.com/batch", smsgateway.WebhookEventMmsBatchDownloaded)
 	for _, w := range []webhooks.Webhook{sent, received, batch} {
@@ -693,7 +693,7 @@ func TestSelectByEvent_Filters(t *testing.T) {
 		}
 	}
 
-	got, err := repo.SelectByEvent(ctx, smsgateway.WebhookEventSmsSent)
+	got, err := repo.SelectByEvent(ctx, "sms:sent")
 	if err != nil {
 		t.Fatalf("select by sms:sent: %v", err)
 	}
@@ -726,7 +726,7 @@ func TestDelete_UnknownIDIsNoop(t *testing.T) {
 	repo, _, _ := newPersistence(t)
 	ctx := context.Background()
 
-	kept := newWebhook("w-kept", "dev-kept", "https://example.com/kept", smsgateway.WebhookEventSmsSent)
+	kept := newWebhook("w-kept", "dev-kept", "https://example.com/kept", "sms:sent")
 	if err := repo.Replace(ctx, kept); err != nil {
 		t.Fatalf("replace: %v", err)
 	}
@@ -755,8 +755,8 @@ func TestDelete_RemovesKnownID(t *testing.T) {
 	repo, _, _ := newPersistence(t)
 	ctx := context.Background()
 
-	removed := newWebhook("w-gone", "dev-1", "https://example.com/gone", smsgateway.WebhookEventSmsFailed)
-	kept := newWebhook("w-kept", "dev-2", "https://example.com/kept", smsgateway.WebhookEventSmsSent)
+	removed := newWebhook("w-gone", "dev-1", "https://example.com/gone", "sms:failed")
+	kept := newWebhook("w-kept", "dev-2", "https://example.com/kept", "sms:sent")
 	for _, w := range []webhooks.Webhook{removed, kept} {
 		if err := repo.Replace(ctx, w); err != nil {
 			t.Fatalf("replace %s: %v", w.ID, err)
@@ -790,7 +790,7 @@ func TestWebhookModelRoundTrip(t *testing.T) {
 	now := time.Date(2026, 9, 23, 12, 0, 0, 123456789, time.UTC)
 
 	cases := []webhooks.Webhook{
-		newWebhook("w1", "dev-1", "https://example.com/a", smsgateway.WebhookEventSmsSent),
+		newWebhook("w1", "dev-1", "https://example.com/a", "sms:sent"),
 		newWebhook("w2", "PyDmBQZZXYmyxMwED8Fzy", "http://127.0.0.1:9099/hook", smsgateway.WebhookEventSmsReceived),
 		newWebhook("w3", "dev-3", "https://example.com/b", smsgateway.WebhookEventSmsBatchDataReceived),
 		newWebhook("w4", "", "https://example.com/all", smsgateway.WebhookEventSystemPing),

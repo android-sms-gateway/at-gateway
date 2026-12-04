@@ -674,3 +674,65 @@ func TestGetMessage_ScheduleAtRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+// TestGetMessage_CreatedAtMatchesPendingState pins that message-state responses
+// carry the real creation stamp, not a year-1 sentinel. newMessageModel writes
+// the same `now` into TimedModel.CreatedAt and the initial Pending state entry,
+// and toDomain maps that history back into Message.States, so the wire
+// createdAt must equal the Pending state's At value.
+func TestGetMessage_CreatedAtMatchesPendingState(t *testing.T) {
+	app, repo, _ := newHandlerWithRepo(t)
+
+	resp, enqueued := postEnqueue(t, app, "", "+79990001234")
+	if resp.StatusCode != fiber.StatusAccepted {
+		t.Fatalf("enqueue status = %d, want 202", resp.StatusCode)
+	}
+	id, _ := enqueued["id"].(string)
+
+	message, err := repo.GetByID(context.Background(), id)
+	if err != nil {
+		t.Fatalf("get domain message: %v", err)
+	}
+	want, ok := message.States[string(smsgateway.ProcessingStatePending)]
+	if !ok || want.IsZero() {
+		t.Fatalf("pending state timestamp = %s, want a real creation stamp", want)
+	}
+
+	getReq, err := http.NewRequest(http.MethodGet, "/api/v1/messages/"+id, nil)
+	if err != nil {
+		t.Fatalf("create get request: %v", err)
+	}
+	getReq.Host = "localhost"
+
+	getResp, err := app.Test(getReq)
+	if err != nil {
+		t.Fatalf("perform get: %v", err)
+	}
+	getBody, readErr := io.ReadAll(getResp.Body)
+	_ = getResp.Body.Close()
+	if readErr != nil {
+		t.Fatalf("read get body: %v", readErr)
+	}
+	if getResp.StatusCode != fiber.StatusOK {
+		t.Fatalf("get status = %d, want 200; body %s", getResp.StatusCode, getBody)
+	}
+
+	var got map[string]any
+	if decErr := json.Unmarshal(getBody, &got); decErr != nil {
+		t.Fatalf("decode get body: %v", decErr)
+	}
+	gotStr, ok := got["createdAt"].(string)
+	if !ok {
+		t.Fatalf("createdAt absent in GET body %s", getBody)
+	}
+	gotTime, parseErr := time.Parse(time.RFC3339Nano, gotStr)
+	if parseErr != nil {
+		t.Fatalf("parse createdAt %q: %v", gotStr, parseErr)
+	}
+	if gotTime.IsZero() {
+		t.Fatalf("createdAt = %q, want the real creation stamp, not the year-1 sentinel", gotStr)
+	}
+	if !gotTime.Equal(want) {
+		t.Errorf("createdAt = %s, want pending state At %s", gotStr, want)
+	}
+}

@@ -433,7 +433,7 @@ func TestEmitTracked_ZeroMatchesStaysEmpty(t *testing.T) {
 		"other-event",
 		nil,
 		"https://example.com/other",
-		smsgateway.WebhookEventSmsSent,
+		"sms:sent",
 	)); err != nil {
 		t.Fatalf("replace webhook: %v", err)
 	}
@@ -444,6 +444,57 @@ func TestEmitTracked_ZeroMatchesStaysEmpty(t *testing.T) {
 	}
 	if got := len(storedPayloads(t, repo)); got != 0 {
 		t.Errorf("stored envelopes = %d, want none", got)
+	}
+}
+
+// TestEmitSmsReceived_DoesNotMatchOutgoingEventNames pins that strategy B
+// dual-emission is confined to outgoing emitters: an incoming sms:received
+// emission matches only its exact legacy registration. New message:* outgoing
+// registrations (and legacy sms:* outgoing registrations) stay untouched, which
+// also proves no alias matching was introduced in SelectByEvent.
+func TestEmitSmsReceived_DoesNotMatchOutgoingEventNames(t *testing.T) {
+	t.Parallel()
+
+	svc, repo, _, _ := newInboundFixture(t, inboundConfig())
+	ctx := context.Background()
+
+	registrations := []struct {
+		id    string
+		event smsgateway.WebhookEvent
+	}{
+		{"incoming", smsgateway.WebhookEventSmsReceived},
+		{"legacy-outgoing", "sms:sent"},
+		{"new-outgoing", smsgateway.WebhookEventMessageSent},
+	}
+	for _, item := range registrations {
+		if err := svc.Replace(
+			ctx,
+			newWebhookDTO(item.id, nil, "https://example.com/"+item.id, item.event),
+		); err != nil {
+			t.Fatalf("replace %s: %v", item.id, err)
+		}
+	}
+
+	if out := svc.EmitSmsReceived(inboundEvent(), nil); len(out.Results) != 1 {
+		t.Fatalf("results = %+v, want only the incoming webhook", out.Results)
+	}
+
+	payloads := storedPayloads(t, repo)
+	if len(payloads) != 1 {
+		t.Fatalf("stored envelopes = %+v, want only the incoming webhook", payloads)
+	}
+	raw, ok := payloads["incoming"]
+	if !ok {
+		t.Fatalf("stored envelopes = %+v, missing the incoming webhook", payloads)
+	}
+	var envelope struct {
+		Event smsgateway.WebhookEvent `json:"event"`
+	}
+	if err := json.Unmarshal([]byte(raw), &envelope); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if envelope.Event != smsgateway.WebhookEventSmsReceived {
+		t.Errorf("envelope event = %q, want %q", envelope.Event, smsgateway.WebhookEventSmsReceived)
 	}
 }
 

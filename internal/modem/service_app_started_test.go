@@ -357,7 +357,7 @@ func TestAppStarted_EmittedOncePerProcessAtReady(t *testing.T) {
 
 	webhooksSvc, repo := newWebhookFixture(t)
 	registerWebhooks(t, webhooksSvc, []string{hookFirst, hookSecond}, smsgateway.WebhookEventAppStarted)
-	registerWebhooks(t, webhooksSvc, []string{hookOther}, smsgateway.WebhookEventSmsSent)
+	registerWebhooks(t, webhooksSvc, []string{hookOther}, "sms:sent")
 
 	service, metrics, _ := newAppStartedService(t, newReadyModem(
 		`+CNUM: "MegaFon","+79991234567",145`,
@@ -430,7 +430,7 @@ func TestAppStarted_NoRegisteredWebhookStoresNothing(t *testing.T) {
 	t.Parallel()
 
 	webhooksSvc, repo := newWebhookFixture(t)
-	registerWebhooks(t, webhooksSvc, []string{"sms-sent-only"}, smsgateway.WebhookEventSmsSent)
+	registerWebhooks(t, webhooksSvc, []string{"sms-sent-only"}, "sms:sent")
 
 	service, _, _ := newAppStartedService(t, newReadyModem(
 		`+CNUM: "MegaFon","+79991234567",145`,
