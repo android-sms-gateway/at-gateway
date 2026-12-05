@@ -43,7 +43,10 @@ func NewRepository(db *bun.DB) *Repository {
 // service is the sole ext_id generator, so an empty ExtID is rejected with
 // ErrMissingExtID before any database work.
 func (r *Repository) Create(ctx context.Context, msg *MessageInput) error {
-	now := time.Now().UTC()
+	// Truncate to microseconds: SQLite stores DATETIME at microsecond
+	// precision, so seeding the JSON states history at the same precision
+	// keeps CreatedAt and the Pending timestamp byte-identical on round-trip.
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	model, err := newMessageModel(msg, now)
 	if err != nil {
 		return fmt.Errorf("map message model: %w", err)
