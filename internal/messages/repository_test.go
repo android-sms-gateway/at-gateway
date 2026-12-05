@@ -824,3 +824,70 @@ func TestList_FilterBoundaryMembership(t *testing.T) {
 		t.Fatalf("list = %v, want m-at-to (created_at == to) excluded", messageIDs(result))
 	}
 }
+
+// TestCreatedAt_MatchesPendingAndImmutable pins the feature-3 invariant:
+// messages.CreatedAt equals the Pending state timestamp at creation, is not
+// zero, and is never mutated by later state transitions; it also pins the
+// empirical round-trip precision between the messages.created_at column and
+// the states JSON history.
+func TestCreatedAt_MatchesPendingAndImmutable(t *testing.T) {
+	t.Parallel()
+
+	repo, bunDB := newRepository(t)
+	ctx := context.Background()
+
+	if err := repo.Create(ctx, newInput("m-created", "+11111111111")); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	message, err := repo.GetByID(ctx, "m-created")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+
+	if message.CreatedAt.IsZero() {
+		t.Fatalf("CreatedAt is zero, want real creation stamp")
+	}
+	pending, ok := message.States[string(smsgateway.ProcessingStatePending)]
+	if !ok {
+		t.Fatalf("no Pending state in %v", message.States)
+	}
+	if !message.CreatedAt.Equal(pending) {
+		t.Fatalf("CreatedAt = %s, want equal to Pending.At %s", message.CreatedAt, pending)
+	}
+
+	// Raw stored form for precision inspection.
+	var rawCreatedAt string
+	if scanErr := bunDB.NewSelect().
+		Table("messages").
+		ColumnExpr("created_at").
+		Where("ext_id = ?", "m-created").
+		Scan(ctx, &rawCreatedAt); scanErr != nil {
+		t.Fatalf("scan raw created_at: %v", scanErr)
+	}
+	t.Logf(
+		"raw created_at=%q pendingAt=%s domain=%s",
+		rawCreatedAt,
+		pending.Format(time.RFC3339Nano),
+		message.CreatedAt.Format(time.RFC3339Nano),
+	)
+
+	// Mutating state must not change CreatedAt.
+	if setErr := repo.SetState(ctx, "m-created", smsgateway.ProcessingStateSent); setErr != nil {
+		t.Fatalf("set state: %v", setErr)
+	}
+	after, err := repo.GetByID(ctx, "m-created")
+	if err != nil {
+		t.Fatalf("get after: %v", err)
+	}
+	if !after.CreatedAt.Equal(message.CreatedAt) {
+		t.Fatalf("CreatedAt changed after SetState: %s -> %s", message.CreatedAt, after.CreatedAt)
+	}
+	if !after.CreatedAt.Equal(after.States[string(smsgateway.ProcessingStatePending)]) {
+		t.Fatalf(
+			"CreatedAt %s != Pending.At %s after SetState",
+			after.CreatedAt,
+			after.States[string(smsgateway.ProcessingStatePending)],
+		)
+	}
+}

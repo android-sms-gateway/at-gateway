@@ -194,6 +194,7 @@ func (m *messageModel) toDomain() (*Message, error) {
 			return recipient.toDomain()
 		}),
 		States:      m.States.toDomainMap(),
+		CreatedAt:   m.CreatedAt,
 		DeviceID:    m.DeviceID,
 		IsHashed:    m.IsHashed,
 		IsEncrypted: m.IsEncrypted,
