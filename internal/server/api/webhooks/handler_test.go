@@ -228,7 +228,7 @@ func TestPostWebhooks_SuccessEchoesGeneratedIDNullDeviceID(t *testing.T) {
 			name:  "omitted device id",
 			body:  []byte(`{"url":"https://example.com/hook","event":"sms:sent"}`),
 			url:   "https://example.com/hook",
-			event: smsgateway.WebhookEventSmsSent,
+			event: "sms:sent",
 		},
 		{
 			name:  "json null device id",
@@ -292,7 +292,7 @@ func TestPostWebhooks_SuppliedLocalDeviceIDEchoed(t *testing.T) {
 		app,
 		http.MethodPost,
 		"/api/v1/webhooks",
-		webhookBody("https://example.com/hook", smsgateway.WebhookEventSmsSent, &localID),
+		webhookBody("https://example.com/hook", "sms:sent", &localID),
 	)
 	if status != fiber.StatusCreated {
 		t.Fatalf("status = %d, want 201; body %s", status, body)
@@ -396,7 +396,7 @@ func TestPostWebhooks_ForeignDeviceID(t *testing.T) {
 				app,
 				http.MethodPost,
 				"/api/v1/webhooks",
-				webhookBody("https://example.com/hook", smsgateway.WebhookEventSmsSent, &foreign),
+				webhookBody("https://example.com/hook", "sms:sent", &foreign),
 			)
 			if status != fiber.StatusBadRequest {
 				t.Fatalf("status = %d, want 400; body %s", status, body)
@@ -474,7 +474,7 @@ func TestGetWebhooks_ListAfterCreate(t *testing.T) {
 		app,
 		http.MethodPost,
 		"/api/v1/webhooks",
-		webhookBody("https://example.com/hook", smsgateway.WebhookEventSmsSent, nil),
+		webhookBody("https://example.com/hook", "sms:sent", nil),
 	)
 	if status != fiber.StatusCreated {
 		t.Fatalf("create status = %d, want 201", status)
@@ -501,8 +501,8 @@ func TestGetWebhooks_ListAfterCreate(t *testing.T) {
 	if got, _ := list[0]["url"].(string); got != "https://example.com/hook" {
 		t.Errorf("url = %q, want https://example.com/hook", got)
 	}
-	if got, _ := list[0]["event"].(string); got != smsgateway.WebhookEventSmsSent {
-		t.Errorf("event = %q, want %q", got, smsgateway.WebhookEventSmsSent)
+	if got, _ := list[0]["event"].(string); got != "sms:sent" {
+		t.Errorf("event = %q, want %q", got, "sms:sent")
 	}
 }
 
@@ -518,7 +518,7 @@ func TestDeleteWebhooks_Idempotent(t *testing.T) {
 		app,
 		http.MethodPost,
 		"/api/v1/webhooks",
-		webhookBody("https://example.com/hook", smsgateway.WebhookEventSmsSent, nil),
+		webhookBody("https://example.com/hook", "sms:sent", nil),
 	)
 	if status != fiber.StatusCreated {
 		t.Fatalf("create status = %d, want 201; body %s", status, body)

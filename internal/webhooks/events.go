@@ -18,71 +18,80 @@ type MessageEvent struct {
 	At          time.Time
 }
 
-// EmitSmsSent emits an sms:sent event. At is serialized as sentAt.
-func (s *Service) EmitSmsSent(e MessageEvent) {
-	s.emit(
-		smsgateway.WebhookEventSmsSent,
-		smsgateway.SmsSentPayload{
-			SmsEventPayload: smsgateway.SmsEventPayload{
-				MessageID:   e.MessageID,
-				PhoneNumber: e.PhoneNumber,
-				Sender:      e.Sender,
-				Recipient:   e.Recipient,
-				SimNumber:   e.SimNumber,
-			},
-			SentAt: e.At,
+// EmitMessageSent emits message:sent and its deprecated sms:sent counterpart
+// (strategy B) from ONE payload value, legacy first. At is serialized as
+// sentAt. The legacy name is a literal because client-go marks its
+// WebhookEventSms* constants deprecated.
+func (s *Service) EmitMessageSent(e MessageEvent) {
+	payload := smsgateway.SmsSentPayload{
+		SmsEventPayload: smsgateway.SmsEventPayload{
+			MessageID:   e.MessageID,
+			PhoneNumber: e.PhoneNumber,
+			Sender:      e.Sender,
+			Recipient:   e.Recipient,
+			SimNumber:   e.SimNumber,
 		},
-	)
+		SentAt: e.At,
+	}
+
+	s.emit("sms:sent", payload)
+	s.emit(smsgateway.WebhookEventMessageSent, payload)
 }
 
-// EmitSmsDelivered emits an sms:delivered event. At is serialized as deliveredAt.
-func (s *Service) EmitSmsDelivered(e MessageEvent) {
-	s.emit(
-		smsgateway.WebhookEventSmsDelivered,
-		smsgateway.SmsDeliveredPayload{
-			SmsEventPayload: smsgateway.SmsEventPayload{
-				MessageID:   e.MessageID,
-				PhoneNumber: e.PhoneNumber,
-				Sender:      e.Sender,
-				Recipient:   e.Recipient,
-				SimNumber:   e.SimNumber,
-			},
-			DeliveredAt: e.At,
+// EmitMessageDelivered emits message:delivered and its deprecated sms:delivered
+// counterpart (strategy B) from ONE payload value, legacy first. At is
+// serialized as deliveredAt.
+func (s *Service) EmitMessageDelivered(e MessageEvent) {
+	payload := smsgateway.SmsDeliveredPayload{
+		SmsEventPayload: smsgateway.SmsEventPayload{
+			MessageID:   e.MessageID,
+			PhoneNumber: e.PhoneNumber,
+			Sender:      e.Sender,
+			Recipient:   e.Recipient,
+			SimNumber:   e.SimNumber,
 		},
-	)
+		DeliveredAt: e.At,
+	}
+
+	s.emit("sms:delivered", payload)
+	s.emit(smsgateway.WebhookEventMessageDelivered, payload)
 }
 
-// EmitSmsFailed emits an sms:failed event. At is serialized as failedAt.
-func (s *Service) EmitSmsFailed(e MessageEvent, reason string) {
-	s.emit(
-		smsgateway.WebhookEventSmsFailed,
-		smsgateway.SmsFailedPayload{
-			SmsEventPayload: smsgateway.SmsEventPayload{
-				MessageID:   e.MessageID,
-				PhoneNumber: e.PhoneNumber,
-				Sender:      e.Sender,
-				Recipient:   e.Recipient,
-				SimNumber:   e.SimNumber,
-			},
-			FailedAt: e.At,
-			Reason:   reason,
+// EmitMessageFailed emits message:failed and its deprecated sms:failed
+// counterpart (strategy B) from ONE payload value, legacy first. At is
+// serialized as failedAt.
+func (s *Service) EmitMessageFailed(e MessageEvent, reason string) {
+	payload := smsgateway.SmsFailedPayload{
+		SmsEventPayload: smsgateway.SmsEventPayload{
+			MessageID:   e.MessageID,
+			PhoneNumber: e.PhoneNumber,
+			Sender:      e.Sender,
+			Recipient:   e.Recipient,
+			SimNumber:   e.SimNumber,
 		},
-	)
+		FailedAt: e.At,
+		Reason:   reason,
+	}
+
+	s.emit("sms:failed", payload)
+	s.emit(smsgateway.WebhookEventMessageFailed, payload)
 }
 
-// EmitSmsCancelled emits an sms:cancelled event. At is serialized as cancelledAt.
-func (s *Service) EmitSmsCancelled(e MessageEvent) {
-	s.emit(
-		smsgateway.WebhookEventSmsCancelled,
-		smsgateway.SmsCancelledPayload{
-			SmsEventPayload: smsgateway.SmsEventPayload{
-				MessageID:   e.MessageID,
-				PhoneNumber: e.PhoneNumber,
-				Sender:      e.Sender,
-				Recipient:   e.Recipient,
-				SimNumber:   e.SimNumber,
-			},
-			CancelledAt: e.At,
+// EmitMessageCancelled emits message:cancelled and its deprecated sms:cancelled
+// counterpart (strategy B) from ONE payload value, legacy first. At is
+// serialized as cancelledAt.
+func (s *Service) EmitMessageCancelled(e MessageEvent) {
+	payload := smsgateway.SmsCancelledPayload{
+		SmsEventPayload: smsgateway.SmsEventPayload{
+			MessageID:   e.MessageID,
+			PhoneNumber: e.PhoneNumber,
+			Sender:      e.Sender,
+			Recipient:   e.Recipient,
+			SimNumber:   e.SimNumber,
 		},
-	)
+		CancelledAt: e.At,
+	}
+
+	s.emit("sms:cancelled", payload)
+	s.emit(smsgateway.WebhookEventMessageCancelled, payload)
 }

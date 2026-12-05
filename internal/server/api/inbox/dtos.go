@@ -9,9 +9,9 @@ import (
 // mapping is pure: the stored content is returned verbatim, so a DATA_SMS
 // preview is the base64 NO_WRAP encoding of the FULL payload.
 //
-// The DTO has no isEncrypted and no attachments field: this gateway has no
-// end-to-end encryption layer and stores no attachments. The divergence from
-// the server is deliberate.
+// The gateway stores no attachments and has no end-to-end encryption layer, so
+// the corresponding DTO fields carry their zero values (no attachments,
+// isEncrypted=false). The divergence from the server is deliberate.
 func incomingMessageToDTO(message inbox.IncomingMessage) smsgateway.IncomingMessage {
 	recipient := message.Recipient
 	if recipient != nil && *recipient == "" {
@@ -25,6 +25,8 @@ func incomingMessageToDTO(message inbox.IncomingMessage) smsgateway.IncomingMess
 		Recipient:      recipient,
 		SimNumber:      message.SimNumber,
 		ContentPreview: message.Content,
+		IsEncrypted:    false,
+		Attachments:    nil,
 		CreatedAt:      message.ReceivedAt,
 	}
 }

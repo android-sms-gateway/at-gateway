@@ -92,6 +92,11 @@ type Message struct {
 	Recipients []Recipient
 	States     map[string]time.Time
 
+	// CreatedAt is the persisted message creation timestamp
+	// (messages.created_at); it equals the Pending state timestamp at
+	// creation and is never mutated afterwards.
+	CreatedAt time.Time
+
 	DeviceID    string
 	IsHashed    bool
 	IsEncrypted bool

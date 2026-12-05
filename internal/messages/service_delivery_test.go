@@ -402,7 +402,7 @@ func TestProcessPending_FailedEmitsWebhookForEveryFailurePath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			svc, _, bunDB, webhooksSvc := newWhiteboxService(t)
-			registerWhiteboxWebhook(t, webhooksSvc, smsgateway.WebhookEventSmsFailed)
+			registerWhiteboxWebhook(t, webhooksSvc, "sms:failed")
 			svc.config.MaxSegments = tt.maxSegments
 
 			input := tt.input
@@ -418,7 +418,7 @@ func TestProcessPending_FailedEmitsWebhookForEveryFailurePath(t *testing.T) {
 
 			var payload queuedSmsPayload
 			envelope := requireOnlyQueuePayload(t, bunDB, &payload)
-			if envelope.Event != smsgateway.WebhookEventSmsFailed {
+			if envelope.Event != "sms:failed" {
 				t.Errorf("event = %q, want sms:failed", envelope.Event)
 			}
 			if payload.MessageID != message.ID {
@@ -438,7 +438,7 @@ func TestProcessPending_FailedEmitsWebhookForEveryFailurePath(t *testing.T) {
 func TestCancel_EmitsWebhookForEachCancelledRecipient(t *testing.T) {
 	t.Parallel()
 	svc, repo, bunDB, webhooksSvc := newWhiteboxService(t)
-	registerWhiteboxWebhook(t, webhooksSvc, smsgateway.WebhookEventSmsCancelled)
+	registerWhiteboxWebhook(t, webhooksSvc, "sms:cancelled")
 
 	whiteboxEnqueue(t, svc, "cancel-webhook", "+79990001234", "+79990004321")
 	if err := repo.SetRecipientFailed(
@@ -457,7 +457,7 @@ func TestCancel_EmitsWebhookForEachCancelledRecipient(t *testing.T) {
 
 	var payload queuedSmsPayload
 	envelope := requireOnlyQueuePayload(t, bunDB, &payload)
-	if envelope.Event != smsgateway.WebhookEventSmsCancelled {
+	if envelope.Event != "sms:cancelled" {
 		t.Errorf("event = %q, want sms:cancelled", envelope.Event)
 	}
 	if payload.MessageID != message.ID {
@@ -476,7 +476,7 @@ func TestCancel_EmitsWebhookForEachCancelledRecipient(t *testing.T) {
 func TestCancel_SecondCancelIsRejectedAndDoesNotReEmit(t *testing.T) {
 	t.Parallel()
 	svc, _, bunDB, webhooksSvc := newWhiteboxService(t)
-	registerWhiteboxWebhook(t, webhooksSvc, smsgateway.WebhookEventSmsCancelled)
+	registerWhiteboxWebhook(t, webhooksSvc, "sms:cancelled")
 
 	whiteboxEnqueue(t, svc, "cancel-once", "+79990001234")
 	if _, err := svc.Cancel(context.Background(), "cancel-once"); err != nil {
@@ -539,7 +539,7 @@ func TestHandleDeliveryReport_Delivered(t *testing.T) {
 	t.Parallel()
 	svc, repo, bunDB, webhooksSvc := newWhiteboxService(t)
 	ctx := context.Background()
-	registerWhiteboxWebhook(t, webhooksSvc, smsgateway.WebhookEventSmsDelivered)
+	registerWhiteboxWebhook(t, webhooksSvc, "sms:delivered")
 
 	const extID = "dr-delivered"
 	const phone = "+79990001234"
@@ -564,7 +564,7 @@ func TestHandleDeliveryReport_Delivered(t *testing.T) {
 
 	var payload queuedSmsPayload
 	envelope := requireOnlyQueuePayload(t, bunDB, &payload)
-	if envelope.Event != smsgateway.WebhookEventSmsDelivered {
+	if envelope.Event != "sms:delivered" {
 		t.Errorf("event = %q, want sms:delivered", envelope.Event)
 	}
 	if payload.MessageID != extID {
@@ -584,7 +584,7 @@ func TestHandleDeliveryReport_PermanentFailure(t *testing.T) {
 	t.Parallel()
 	svc, repo, bunDB, webhooksSvc := newWhiteboxService(t)
 	ctx := context.Background()
-	registerWhiteboxWebhook(t, webhooksSvc, smsgateway.WebhookEventSmsFailed)
+	registerWhiteboxWebhook(t, webhooksSvc, "sms:failed")
 
 	const extID = "dr-failed"
 	const phone = "+79990001234"
@@ -613,7 +613,7 @@ func TestHandleDeliveryReport_PermanentFailure(t *testing.T) {
 
 	var payload queuedSmsPayload
 	envelope := requireOnlyQueuePayload(t, bunDB, &payload)
-	if envelope.Event != smsgateway.WebhookEventSmsFailed {
+	if envelope.Event != "sms:failed" {
 		t.Errorf("event = %q, want sms:failed", envelope.Event)
 	}
 	if payload.MessageID != extID {
@@ -635,7 +635,7 @@ func TestHandleDeliveryReport_TemporaryIgnored(t *testing.T) {
 	t.Parallel()
 	svc, repo, bunDB, webhooksSvc := newWhiteboxService(t)
 	ctx := context.Background()
-	registerWhiteboxWebhook(t, webhooksSvc, smsgateway.WebhookEventSmsDelivered)
+	registerWhiteboxWebhook(t, webhooksSvc, "sms:delivered")
 
 	const extID = "dr-temporary"
 	const phone = "+79990001234"
@@ -669,7 +669,7 @@ func TestHandleDeliveryReport_UnknownReport(t *testing.T) {
 	t.Parallel()
 	svc, repo, bunDB, webhooksSvc := newWhiteboxService(t)
 	ctx := context.Background()
-	registerWhiteboxWebhook(t, webhooksSvc, smsgateway.WebhookEventSmsDelivered)
+	registerWhiteboxWebhook(t, webhooksSvc, "sms:delivered")
 
 	const extID = "dr-unknown"
 	const phone = "+79990001234"
@@ -695,7 +695,7 @@ func TestHandleDeliveryReport_PersistenceFailureDoesNotEmitWebhook(t *testing.T)
 	t.Parallel()
 	svc, repo, bunDB, webhooksSvc := newWhiteboxService(t)
 	ctx := context.Background()
-	registerWhiteboxWebhook(t, webhooksSvc, smsgateway.WebhookEventSmsDelivered)
+	registerWhiteboxWebhook(t, webhooksSvc, "sms:delivered")
 
 	whiteboxEnqueueAndSend(t, repo, "dr-persistence-failure", true, "+79990001234")
 	if _, err := bunDB.ExecContext(ctx, "DROP TABLE message_recipients"); err != nil {
@@ -833,4 +833,131 @@ func TestDeliveryReportDefaults(t *testing.T) {
 	if message.WithDeliveryReport != nil {
 		t.Error("stored option was rewritten, want nil preserved (nil defaulting is a decision-site concern)")
 	}
+}
+
+// TestOutgoingEvents_DualEmitLegacyAndNew pins strategy B at the messages.Service
+// call sites: one state change produces exactly two envelopes, a legacy sms:*
+// one and a new message:* one, matched by exact event equality.
+func TestOutgoingEvents_DualEmitLegacyAndNew(t *testing.T) {
+	t.Parallel()
+
+	const phone = "+79990001234"
+	tests := []struct {
+		name    string
+		legacy  smsgateway.WebhookEvent
+		modern  smsgateway.WebhookEvent
+		trigger func(*testing.T, *Service, *Repository)
+	}{
+		{
+			name:   "delivered",
+			legacy: "sms:delivered",
+			modern: smsgateway.WebhookEventMessageDelivered,
+			trigger: func(t *testing.T, svc *Service, repo *Repository) {
+				whiteboxEnqueueAndSend(t, repo, "dual-delivered", true, phone)
+				svc.handleDeliveryReport(context.Background(), modem.DeliveryReport{
+					Reference: 1,
+					Phone:     "79990001234",
+					Status:    0x00,
+				})
+			},
+		},
+		{
+			name:   "failed by delivery report",
+			legacy: "sms:failed",
+			modern: smsgateway.WebhookEventMessageFailed,
+			trigger: func(t *testing.T, svc *Service, repo *Repository) {
+				whiteboxEnqueueAndSend(t, repo, "dual-dr-failed", true, phone)
+				svc.handleDeliveryReport(context.Background(), modem.DeliveryReport{
+					Reference: 1,
+					Phone:     "79990001234",
+					Status:    0x41,
+				})
+			},
+		},
+		{
+			name:   "failed by send",
+			legacy: "sms:failed",
+			modern: smsgateway.WebhookEventMessageFailed,
+			trigger: func(t *testing.T, svc *Service, _ *Repository) {
+				input := MessageInput{
+					MessageContent: MessageContent{
+						DataContent: &smsgateway.DataMessage{Data: "aGVsbG8=", Port: 53739},
+					},
+					ExtID:        "dual-send-failed",
+					PhoneNumbers: []string{phone},
+				}
+				if _, err := svc.Enqueue(context.Background(), input, EnqueueOptions{}); err != nil {
+					t.Fatalf("enqueue message: %v", err)
+				}
+				if !svc.processPending(context.Background()) {
+					t.Fatal("process pending message = false, want true")
+				}
+			},
+		},
+		{
+			name:   "cancelled",
+			legacy: "sms:cancelled",
+			modern: smsgateway.WebhookEventMessageCancelled,
+			trigger: func(t *testing.T, svc *Service, _ *Repository) {
+				whiteboxEnqueue(t, svc, "dual-cancelled", phone)
+				if _, err := svc.Cancel(context.Background(), "dual-cancelled"); err != nil {
+					t.Fatalf("cancel message: %v", err)
+				}
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			svc, repo, bunDB, webhooksSvc := newWhiteboxService(t)
+			registerWhiteboxWebhook(t, webhooksSvc, tt.legacy)
+			registerWhiteboxWebhook(t, webhooksSvc, tt.modern)
+
+			tt.trigger(t, svc, repo)
+
+			requireQueueCount(t, bunDB, 2)
+			want := map[smsgateway.WebhookEvent]int{tt.legacy: 1, tt.modern: 1}
+			got := map[smsgateway.WebhookEvent]int{}
+			for _, event := range queuedEvents(t, bunDB) {
+				got[event]++
+			}
+			if len(got) != len(want) {
+				t.Fatalf("events = %v, want legacy %q and new %q", got, tt.legacy, tt.modern)
+			}
+			for event, count := range want {
+				if got[event] != count {
+					t.Errorf("event %q count = %d, want %d", event, got[event], count)
+				}
+			}
+		})
+	}
+}
+
+func queuedEvents(t *testing.T, bunDB *bun.DB) []smsgateway.WebhookEvent {
+	t.Helper()
+
+	rows, err := bunDB.QueryContext(context.Background(), "SELECT payload FROM webhook_queue")
+	if err != nil {
+		t.Fatalf("select webhook queue payloads: %v", err)
+	}
+	defer rows.Close()
+
+	var events []smsgateway.WebhookEvent
+	for rows.Next() {
+		var raw string
+		if scanErr := rows.Scan(&raw); scanErr != nil {
+			t.Fatalf("scan webhook queue payload: %v", scanErr)
+		}
+		var envelope queuedWebhookEnvelope
+		if decodeErr := json.Unmarshal([]byte(raw), &envelope); decodeErr != nil {
+			t.Fatalf("unmarshal webhook envelope %q: %v", raw, decodeErr)
+		}
+		events = append(events, envelope.Event)
+	}
+	if rowsErr := rows.Err(); rowsErr != nil {
+		t.Fatalf("iterate webhook queue payloads: %v", rowsErr)
+	}
+
+	return events
 }
