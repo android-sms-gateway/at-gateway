@@ -10,7 +10,7 @@ import (
 	"github.com/go-core-fx/fiberfx/handler"
 	"github.com/go-core-fx/fiberfx/validation"
 	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 )
@@ -75,10 +75,10 @@ func (h *Handler) Register(router fiber.Router) {
 //	@Failure		403				{object}	smsgateway.ErrorResponse		"Forbidden"
 //	@Failure		500				{object}	smsgateway.ErrorResponse		"Internal server error"
 //	@Router			/messages [get]
-func (h *Handler) list(c *fiber.Ctx) error {
+func (h *Handler) list(c fiber.Ctx) error {
 	var options smsgateway.ListMessagesOptions
 	if err := h.QueryParserValidator(c, &options); err != nil {
-		return fmt.Errorf("parse query parameters: %w", validation.NewErrors(err))
+		return fmt.Errorf("parse query parameters: %w", err)
 	}
 
 	limit := lo.FromPtrOr(options.Limit, defaultListLimit)
@@ -132,7 +132,7 @@ func (h *Handler) list(c *fiber.Ctx) error {
 //	@Failure		404	{object}	smsgateway.ErrorResponse		"Message not found"
 //	@Failure		500	{object}	smsgateway.ErrorResponse		"Internal server error"
 //	@Router			/messages/{id} [get]
-func (h *Handler) get(c *fiber.Ctx) error {
+func (h *Handler) get(c fiber.Ctx) error {
 	state, err := h.messagesSvc.Get(c.Context(), c.Params("id"))
 	if err != nil {
 		return fmt.Errorf("get message state: %w", err)
@@ -158,9 +158,9 @@ func (h *Handler) get(c *fiber.Ctx) error {
 //	@Failure		500					{object}	smsgateway.ErrorResponse		"Internal server error"
 //	@Header			202					{string}	Location						"Get message state URL"
 //	@Router			/messages [post]
-func (h *Handler) post(c *fiber.Ctx, req *smsgateway.Message) error {
+func (h *Handler) post(c fiber.Ctx, req *smsgateway.Message) error {
 	var options smsgateway.SendOptions
-	if err := c.QueryParser(&options); err != nil {
+	if err := c.Bind().Query(&options); err != nil {
 		return fmt.Errorf("parse query parameters: %w", validation.NewErrors(err))
 	}
 
@@ -191,7 +191,7 @@ func (h *Handler) post(c *fiber.Ctx, req *smsgateway.Message) error {
 //	@Failure		404	{object}	smsgateway.ErrorResponse		"Message not found"
 //	@Failure		500	{object}	smsgateway.ErrorResponse		"Internal server error"
 //	@Router			/messages/{id} [delete]
-func (h *Handler) delete(c *fiber.Ctx) error {
+func (h *Handler) delete(c fiber.Ctx) error {
 	state, err := h.messagesSvc.Cancel(c.Context(), c.Params("id"))
 	if err != nil {
 		return fmt.Errorf("cancel message: %w", err)
@@ -200,7 +200,7 @@ func (h *Handler) delete(c *fiber.Ctx) error {
 	return c.JSON(smsgateway.GetMessageResponse(messageToState(state)))
 }
 
-func (h *Handler) errorHandler(c *fiber.Ctx) error {
+func (h *Handler) errorHandler(c fiber.Ctx) error {
 	err := c.Next()
 	if err == nil {
 		return nil

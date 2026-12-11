@@ -30,7 +30,7 @@ import (
 	"github.com/go-core-fx/goosefx"
 	"github.com/go-core-fx/sqlfx"
 	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/uptrace/bun"
 	"go.uber.org/fx"
 	"go.uber.org/zap"
@@ -164,9 +164,7 @@ func newHandlerFixture(t *testing.T) handlerFixture {
 
 	handler := apiinbox.NewHandler(service, zap.NewNop(), validator.New())
 
-	app := fiber.New(fiber.Config{
-		ErrorHandler: fiberfx.NewJSONErrorHandler(zap.NewNop()),
-	})
+	app := fiber.New(fiber.Config{ErrorHandler: fiberfx.NewJSONErrorHandler(zap.NewNop())})
 
 	v1 := app.Group("/api/v1", userauth.NewBasic(authSvc))
 	v1.Use(fiberval.Middleware)
@@ -978,7 +976,7 @@ func postInboxRefresh(t *testing.T, app *fiber.App, body string) (*http.Response
 	req.SetBasicAuth(testUsername, testPassword)
 	req.Host = "localhost"
 
-	resp, err := app.Test(req, int(refreshTestTimeout.Milliseconds()))
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: refreshTestTimeout})
 	if err != nil {
 		t.Fatalf("perform request: %v", err)
 	}

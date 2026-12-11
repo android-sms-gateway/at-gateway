@@ -10,7 +10,7 @@ import (
 	"github.com/go-core-fx/fiberfx/handler"
 	"github.com/go-core-fx/fiberfx/validation"
 	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/samber/lo"
 	"go.uber.org/zap"
 )
@@ -67,10 +67,10 @@ func (h *Handler) Register(router fiber.Router) {
 //	@Failure		403			{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500			{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/inbox [get]
-func (h *Handler) list(c *fiber.Ctx) error {
+func (h *Handler) list(c fiber.Ctx) error {
 	var params listInboxParams
 	if err := h.QueryParserValidator(c, &params); err != nil {
-		return fmt.Errorf("parse query parameters: %w", validation.NewErrors(err))
+		return fmt.Errorf("parse query parameters: %w", err)
 	}
 
 	result, total, err := h.inboxSvc.List(c.Context(), params.toListOptions())
@@ -104,7 +104,7 @@ func (h *Handler) list(c *fiber.Ctx) error {
 //	@Failure		403		{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500		{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/inbox/refresh [post]
-func (h *Handler) refresh(c *fiber.Ctx, req *smsgateway.InboxRefreshRequest) error {
+func (h *Handler) refresh(c fiber.Ctx, req *smsgateway.InboxRefreshRequest) error {
 	if err := h.inboxSvc.Refresh(c.Context(), refreshRequestFromDTO(req)); err != nil {
 		return fmt.Errorf("refresh inbox messages: %w", err)
 	}
@@ -116,7 +116,7 @@ func (h *Handler) refresh(c *fiber.Ctx, req *smsgateway.InboxRefreshRequest) err
 }
 
 // errorHandler maps the inbox sentinels onto their HTTP status codes.
-func (h *Handler) errorHandler(c *fiber.Ctx) error {
+func (h *Handler) errorHandler(c fiber.Ctx) error {
 	err := c.Next()
 	if err == nil {
 		return nil

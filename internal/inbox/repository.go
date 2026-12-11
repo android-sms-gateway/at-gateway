@@ -83,7 +83,7 @@ func (r *Repository) List(ctx context.Context, options ListOptions) ([]IncomingM
 		result = append(result, models[i].toDomain())
 	}
 
-	return result, total, nil
+	return result, int(total), nil
 }
 
 // DeleteOlderThan removes every stored row STRICTLY older than cutoff

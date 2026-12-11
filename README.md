@@ -43,7 +43,7 @@ The AT Gateway manages the full lifecycle of an AT-command modem connected over 
 
 ## 📦 Prerequisites
 
-- Go 1.25+ for building from source
+- Go 1.26+ for building from source
 - A serial AT-command modem (e.g. SIM800L) exposed as a serial device
 - Serial device permissions for the modem port user
 

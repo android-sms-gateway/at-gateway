@@ -102,7 +102,7 @@ func (s *Service) Enqueue(ctx context.Context, input MessageInput, opts EnqueueO
 		input.ExtID = gonanoid.Must()
 	}
 	if input.DeviceID == nil {
-		input.DeviceID = lo.ToPtr(s.devicesSvc.Get().ID)
+		input.DeviceID = new(s.devicesSvc.Get().ID)
 	}
 	if *input.DeviceID != s.devicesSvc.Get().ID {
 		return nil, fmt.Errorf("%w: %q", ErrDeviceNotFound, *input.DeviceID)
@@ -442,7 +442,7 @@ func (s *Service) messageEvent(
 		MessageID:   message.ID,
 		PhoneNumber: recipient.PhoneNumber,
 		Sender:      s.modemSvc.SIM().PhoneNumber,
-		Recipient:   lo.ToPtr(recipient.PhoneNumber),
+		Recipient:   new(recipient.PhoneNumber),
 		SimNumber:   message.SimNumber,
 		At:          at,
 	}

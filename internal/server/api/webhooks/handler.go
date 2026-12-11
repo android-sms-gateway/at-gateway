@@ -9,7 +9,7 @@ import (
 	"github.com/go-core-fx/fiberfx/handler"
 	"github.com/go-core-fx/fiberfx/validation"
 	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"go.uber.org/zap"
 )
 
@@ -58,7 +58,7 @@ func (h *Handler) Register(router fiber.Router) {
 //	@Failure		403	{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500	{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/webhooks [get]
-func (h *Handler) list(c *fiber.Ctx) error {
+func (h *Handler) list(c fiber.Ctx) error {
 	items, err := h.webhooksSvc.Select(c.Context())
 	if err != nil {
 		return fmt.Errorf("select webhooks: %w", err)
@@ -81,7 +81,7 @@ func (h *Handler) list(c *fiber.Ctx) error {
 //	@Failure		403		{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500		{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/webhooks [post]
-func (h *Handler) post(c *fiber.Ctx, req *smsgateway.Webhook) error {
+func (h *Handler) post(c fiber.Ctx, req *smsgateway.Webhook) error {
 	webhook := &smsgateway.Webhook{
 		ID:       req.ID,
 		DeviceID: req.DeviceID,
@@ -109,7 +109,7 @@ func (h *Handler) post(c *fiber.Ctx, req *smsgateway.Webhook) error {
 //	@Failure		403	{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500	{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/webhooks/{id} [delete]
-func (h *Handler) delete(c *fiber.Ctx) error {
+func (h *Handler) delete(c fiber.Ctx) error {
 	if err := h.webhooksSvc.Delete(c.Context(), c.Params("id")); err != nil {
 		return fmt.Errorf("delete webhook: %w", err)
 	}
@@ -120,7 +120,7 @@ func (h *Handler) delete(c *fiber.Ctx) error {
 // errorHandler maps registry service sentinels onto wire 4xx statuses; the
 // global JSON error handler then renders {message, code} with the full wrap
 // chain byte-exact (server parity).
-func (h *Handler) errorHandler(c *fiber.Ctx) error {
+func (h *Handler) errorHandler(c fiber.Ctx) error {
 	err := c.Next()
 	if err == nil {
 		return nil

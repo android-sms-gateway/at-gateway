@@ -108,7 +108,7 @@ func (r *Repository) DueItems(ctx context.Context, now time.Time, limit int) ([]
 		// The parameter relies on Bun's time serialization; TestDueItems_ExactNowIsDue pins this boundary.
 		Where("next_attempt <= ?", now).
 		OrderExpr(queueDueOrder).
-		Limit(limit)
+		Limit(int64(limit))
 
 	if err := query.Scan(ctx); err != nil {
 		return nil, fmt.Errorf("select due webhook queue items: %w", err)
