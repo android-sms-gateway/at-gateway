@@ -7,8 +7,7 @@ import (
 	"github.com/android-sms-gateway/at-gateway/internal/modem"
 	"github.com/android-sms-gateway/client-go/smsgateway"
 	"github.com/go-core-fx/fiberfx/handler"
-	"github.com/gofiber/fiber/v2"
-	"github.com/samber/lo"
+	"github.com/gofiber/fiber/v3"
 	"go.uber.org/zap"
 )
 
@@ -47,7 +46,7 @@ func (h *Handler) Register(router fiber.Router) {
 //	@Failure		403	{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500	{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/devices [get]
-func (h *Handler) list(c *fiber.Ctx) error {
+func (h *Handler) list(c fiber.Ctx) error {
 	device := h.devicesSvc.Get()
 	sim := h.modemSvc.SIM()
 
@@ -68,9 +67,9 @@ func (h *Handler) list(c *fiber.Ctx) error {
 				SimCards: []smsgateway.SimCard{{
 					SlotIndex:   0,
 					SimNumber:   1,
-					PhoneNumber: lo.ToPtr(sim.PhoneNumber),
-					CarrierName: lo.ToPtr(sim.Carrier),
-					ICCID:       lo.ToPtr(sim.ICCID),
+					PhoneNumber: new(sim.PhoneNumber),
+					CarrierName: new(sim.Carrier),
+					ICCID:       new(sim.ICCID),
 				}},
 			},
 		},
@@ -92,4 +91,4 @@ func (h *Handler) list(c *fiber.Ctx) error {
 //	@Failure		500	{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Failure		501	{object}	smsgateway.ErrorResponse	"Not implemented"
 //	@Router			/devices/{id} [delete]
-func (h *Handler) delete(_ *fiber.Ctx) error { return fiber.ErrNotImplemented }
+func (h *Handler) delete(_ fiber.Ctx) error { return fiber.ErrNotImplemented }

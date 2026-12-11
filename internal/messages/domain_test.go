@@ -78,7 +78,7 @@ func TestContent(t *testing.T) {
 						TextContent: nil,
 						DataContent: nil,
 						MultimediaContent: &smsgateway.MmsMessage{
-							Text: ptr("world"),
+							Text: new("world"),
 						},
 					},
 					MessageOptions: messages.MessageOptions{
@@ -148,8 +148,4 @@ func TestContent(t *testing.T) {
 			}
 		})
 	}
-}
-
-func ptr(s string) *string {
-	return &s
 }

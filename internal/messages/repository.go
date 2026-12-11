@@ -131,7 +131,7 @@ func (r *Repository) List(ctx context.Context, options ListOptions) ([]Message, 
 		result = append(result, *item)
 	}
 
-	return result, total, nil
+	return result, int(total), nil
 }
 
 // Cancel transitions the message and its recipients (except those already

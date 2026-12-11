@@ -9,7 +9,7 @@ import (
 	"github.com/go-core-fx/fiberfx/handler"
 	"github.com/go-core-fx/fiberfx/validation"
 	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 // Handler serves the settings API by delegating to the settings aggregator:
@@ -57,7 +57,7 @@ func (h *Handler) Register(router fiber.Router) {
 //	@Failure		403	{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500	{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/settings [get]
-func (h *Handler) list(c *fiber.Ctx) error {
+func (h *Handler) list(c fiber.Ctx) error {
 	settings, err := h.settingsSvc.Get(c.Context())
 	if err != nil {
 		return fmt.Errorf("get settings: %w", err)
@@ -80,7 +80,7 @@ func (h *Handler) list(c *fiber.Ctx) error {
 //	@Failure		403		{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500		{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/settings [put]
-func (h *Handler) replace(c *fiber.Ctx, req *smsgateway.DeviceSettings) error {
+func (h *Handler) replace(c fiber.Ctx, req *smsgateway.DeviceSettings) error {
 	settings, err := h.settingsSvc.Replace(c.Context(), *req)
 	if err != nil {
 		return fmt.Errorf("replace settings: %w", err)
@@ -103,7 +103,7 @@ func (h *Handler) replace(c *fiber.Ctx, req *smsgateway.DeviceSettings) error {
 //	@Failure		403		{object}	smsgateway.ErrorResponse	"Forbidden"
 //	@Failure		500		{object}	smsgateway.ErrorResponse	"Internal server error"
 //	@Router			/settings [patch]
-func (h *Handler) update(c *fiber.Ctx, req *smsgateway.DeviceSettings) error {
+func (h *Handler) update(c fiber.Ctx, req *smsgateway.DeviceSettings) error {
 	settings, err := h.settingsSvc.Update(c.Context(), *req)
 	if err != nil {
 		return fmt.Errorf("update settings: %w", err)
@@ -116,7 +116,7 @@ func (h *Handler) update(c *fiber.Ctx, req *smsgateway.DeviceSettings) error {
 // edge tags normally reject first; the sections stay the rule owners (and
 // this mapping the wire path) if the client-go tag set changes. Every other
 // error keeps travelling to the global handler (500).
-func (h *Handler) errorHandler(c *fiber.Ctx) error {
+func (h *Handler) errorHandler(c fiber.Ctx) error {
 	err := c.Next()
 	if err == nil {
 		return nil

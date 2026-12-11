@@ -177,10 +177,10 @@ func (p *ListPagination) apply(q *bun.SelectQuery) *bun.SelectQuery {
 	}
 
 	if p.Limit != nil {
-		q = q.Limit(*p.Limit)
+		q = q.Limit(int64(*p.Limit))
 	}
 	if p.Offset != nil {
-		q = q.Offset(*p.Offset)
+		q = q.Offset(int64(*p.Offset))
 	}
 
 	return q

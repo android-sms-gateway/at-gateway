@@ -237,7 +237,7 @@ func (s *Service) Refresh(ctx context.Context, request RefreshRequest) error {
 			From:     &since,
 			To:       &until,
 		},
-		Order:      &ListOrder{Order: lo.ToPtr(SortAsc)},
+		Order:      &ListOrder{Order: new(SortAsc)},
 		Pagination: nil,
 	})
 	if err != nil {
@@ -473,7 +473,7 @@ func (s *Service) emitInbound(ctx context.Context, message inboundMessage, now t
 
 	content := inboundContent(message)
 	recipient := lo.EmptyableToPtr(s.modemSvc.SIM().PhoneNumber)
-	simNumber := lo.ToPtr(inboundSIMNumber)
+	simNumber := new(inboundSIMNumber)
 
 	s.persistInbound(ctx, IncomingMessage{
 		ID:         messageID,

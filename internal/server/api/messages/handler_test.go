@@ -28,7 +28,7 @@ import (
 	"github.com/go-core-fx/goosefx"
 	"github.com/go-core-fx/sqlfx"
 	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/uptrace/bun"
 	"go.uber.org/fx"
@@ -148,9 +148,7 @@ func newHandlerWithRepo(t *testing.T) (*fiber.App, *messages.Repository, *bun.DB
 	)
 	handler := apimessages.NewHandler(messagesSvc, zap.NewNop(), validator.New())
 
-	app := fiber.New(fiber.Config{
-		ErrorHandler: fiberfx.NewJSONErrorHandler(zap.NewNop()),
-	})
+	app := fiber.New(fiber.Config{ErrorHandler: fiberfx.NewJSONErrorHandler(zap.NewNop())})
 	app.Use(fiberval.Middleware)
 	handler.Register(app.Group("/api/v1"))
 

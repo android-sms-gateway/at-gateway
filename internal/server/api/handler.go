@@ -3,7 +3,7 @@ package api
 import (
 	"github.com/android-sms-gateway/at-gateway/internal/auth"
 	"github.com/go-core-fx/fiberfx/handler"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"go.uber.org/zap"
 )
 
@@ -22,7 +22,7 @@ func NewHandler(authSvc *auth.Service, logger *zap.Logger) handler.Handler {
 }
 
 func (h *Handler) Register(router fiber.Router) {
-	router.Get("", func(c *fiber.Ctx) error {
+	router.Get("", func(c fiber.Ctx) error {
 		return c.JSON(fiber.Map{
 			"status": "ok",
 		})

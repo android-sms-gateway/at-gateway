@@ -23,7 +23,7 @@ import (
 	"github.com/go-core-fx/goosefx"
 	"github.com/go-core-fx/sqlfx"
 	"github.com/go-playground/validator/v10"
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/uptrace/bun"
 	"go.uber.org/fx"
 	"go.uber.org/zap"
@@ -126,9 +126,7 @@ func newHandlerApp(t *testing.T) (*fiber.App, *devices.Service) {
 	}
 	handler := apiwebhooks.NewHandler(webhooksSvc, zap.NewNop(), validator.New())
 
-	app := fiber.New(fiber.Config{
-		ErrorHandler: fiberfx.NewJSONErrorHandler(zap.NewNop()),
-	})
+	app := fiber.New(fiber.Config{ErrorHandler: fiberfx.NewJSONErrorHandler(zap.NewNop())})
 	app.Use(fiberval.Middleware)
 	handler.Register(app.Group("/api/v1"))
 
@@ -435,7 +433,7 @@ func TestPostWebhooks_ValidatorRejected(t *testing.T) {
 		{
 			name:        "malformed json rejected by body parser",
 			body:        []byte(`{`),
-			wantMessage: "validation failed: _: unexpected end of JSON input",
+			wantMessage: "validation failed: : bind from body: unexpected end of JSON input",
 		},
 	}
 

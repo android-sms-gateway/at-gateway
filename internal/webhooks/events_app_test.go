@@ -10,13 +10,6 @@ import (
 	"github.com/android-sms-gateway/client-go/smsgateway"
 )
 
-// simPtr is the pointer form the wire DTO needs for an attribute the SIM
-// actually reported; an unreported attribute is a nil pointer, never a pointer
-// to an empty string.
-func simPtr(value string) *string {
-	return &value
-}
-
 // reportedSim is the SIM snapshot of a modem whose SIM answered every optional
 // query: the +CNUM (MSISDN), +COPS (carrier) and +CCID (identifier) reads
 // at-gateway performs at ready state.
@@ -88,9 +81,9 @@ func TestEmitAppStarted_RawEnvelopeIsByteIdenticalToThePayload(t *testing.T) {
 			{
 				SlotIndex:   sim.SlotIndex,
 				SimNumber:   sim.SimNumber,
-				PhoneNumber: simPtr(sim.PhoneNumber),
-				CarrierName: simPtr(sim.CarrierName),
-				ICCID:       simPtr(sim.ICCID),
+				PhoneNumber: new(sim.PhoneNumber),
+				CarrierName: new(sim.CarrierName),
+				ICCID:       new(sim.ICCID),
 			},
 		},
 	})
@@ -131,9 +124,9 @@ func TestEmitAppStarted_SimCardMapping(t *testing.T) {
 				{
 					SlotIndex:   0,
 					SimNumber:   1,
-					PhoneNumber: simPtr("+79991234567"),
-					CarrierName: simPtr("MegaFon"),
-					ICCID:       simPtr("25001123456789012345"),
+					PhoneNumber: new("+79991234567"),
+					CarrierName: new("MegaFon"),
+					ICCID:       new("25001123456789012345"),
 				},
 			},
 			omitted: nil,
@@ -152,7 +145,7 @@ func TestEmitAppStarted_SimCardMapping(t *testing.T) {
 				{SlotIndex: 0, SimNumber: 1, PhoneNumber: "", CarrierName: "MegaFon", ICCID: ""},
 			},
 			want: []smsgateway.SimCard{
-				{SlotIndex: 0, SimNumber: 1, PhoneNumber: nil, CarrierName: simPtr("MegaFon"), ICCID: nil},
+				{SlotIndex: 0, SimNumber: 1, PhoneNumber: nil, CarrierName: new("MegaFon"), ICCID: nil},
 			},
 			omitted: []string{"phoneNumber", "iccid"},
 		},
@@ -163,15 +156,15 @@ func TestEmitAppStarted_SimCardMapping(t *testing.T) {
 				{
 					SlotIndex:   0,
 					SimNumber:   1,
-					PhoneNumber: simPtr("+79991234567"),
-					CarrierName: simPtr("MegaFon"),
-					ICCID:       simPtr("25001123456789012345"),
+					PhoneNumber: new("+79991234567"),
+					CarrierName: new("MegaFon"),
+					ICCID:       new("25001123456789012345"),
 				},
 				{
 					SlotIndex:   1,
 					SimNumber:   2,
 					PhoneNumber: nil,
-					CarrierName: simPtr("Tele2"),
+					CarrierName: new("Tele2"),
 					ICCID:       nil,
 				},
 			},

@@ -7,7 +7,6 @@ import (
 
 	"github.com/android-sms-gateway/at-gateway/internal/messages"
 	"github.com/android-sms-gateway/client-go/smsgateway"
-	"github.com/samber/lo"
 )
 
 // sendRecipient moves one recipient of a created message through the send
@@ -38,7 +37,7 @@ func TestSetRecipientDeliveredByRef_Flip(t *testing.T) {
 	const phone = "+79990001234"
 
 	input := newInput("m-delivered", phone)
-	input.WithDeliveryReport = lo.ToPtr(true)
+	input.WithDeliveryReport = new(true)
 	if err := repo.Create(ctx, input); err != nil {
 		t.Fatalf("create message: %v", err)
 	}
@@ -130,7 +129,7 @@ func TestSetRecipientDeliveredByRef_Guards(t *testing.T) {
 			name: "delivery report disabled",
 			setup: func(t *testing.T, repo *messages.Repository) {
 				input := newInput("m-guard-opt-out", "+79990001234")
-				input.WithDeliveryReport = lo.ToPtr(false)
+				input.WithDeliveryReport = new(false)
 				if err := repo.Create(context.Background(), input); err != nil {
 					t.Fatalf("create message: %v", err)
 				}
@@ -257,7 +256,7 @@ func createSentRecipient(t *testing.T, repo *messages.Repository, extID, phone s
 	t.Helper()
 
 	input := newInput(extID, phone)
-	input.WithDeliveryReport = lo.ToPtr(true)
+	input.WithDeliveryReport = new(true)
 	if err := repo.Create(context.Background(), input); err != nil {
 		t.Fatalf("create message: %v", err)
 	}

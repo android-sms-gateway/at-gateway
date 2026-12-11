@@ -594,8 +594,7 @@ func TestSendSMS_RejectedByModem(t *testing.T) {
 	if !errors.Is(err, modem.ErrSendFailed) {
 		t.Fatalf("error = %v, want ErrSendFailed", err)
 	}
-	var cms at.CMSError
-	if !errors.As(err, &cms) {
+	if _, ok := errors.AsType[at.CMSError](err); !ok {
 		t.Fatalf("error = %v, want an errors.As-able +CMS error", err)
 	}
 }
@@ -626,8 +625,7 @@ func TestSendSMS_MidSequenceRejection(t *testing.T) {
 	if !errors.Is(err, modem.ErrSendFailed) {
 		t.Fatalf("error = %v, want ErrSendFailed", err)
 	}
-	var cms at.CMSError
-	if !errors.As(err, &cms) {
+	if _, ok := errors.AsType[at.CMSError](err); !ok {
 		t.Fatalf("error = %v, want an errors.As-able +CMS error", err)
 	}
 }
