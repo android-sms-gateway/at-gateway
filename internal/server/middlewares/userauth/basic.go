@@ -2,8 +2,8 @@ package userauth
 
 import (
 	"github.com/android-sms-gateway/at-gateway/internal/auth"
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/basicauth"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/basicauth"
 )
 
 func NewBasic(authSvc *auth.Service) fiber.Handler {
@@ -11,11 +11,9 @@ func NewBasic(authSvc *auth.Service) fiber.Handler {
 		Next:  nil,
 		Users: nil,
 		Realm: "",
-		Authorizer: func(username, password string) bool {
+		Authorizer: func(username, password string, _ fiber.Ctx) bool {
 			return authSvc.ValidateBasic(username, password) == nil
 		},
-		Unauthorized:    nil,
-		ContextUsername: nil,
-		ContextPassword: nil,
+		Unauthorized: nil,
 	})
 }
