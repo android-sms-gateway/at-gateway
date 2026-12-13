@@ -105,3 +105,36 @@ func TestResolvePassword_GeneratedPersisted(t *testing.T) {
 		t.Fatalf("expected generated password to be persisted, got %q", persisted)
 	}
 }
+
+func TestValidateBasic_NFCNormalizesConfiguredPassword(t *testing.T) {
+	t.Parallel()
+
+	svc, _, _ := newTestService(t, auth.Config{
+		Basic: auth.BasicConfig{Username: "admin", Password: "e\u0301"},
+	})
+
+	if err := svc.ValidateBasic("admin", "\u00e9"); err != nil {
+		t.Fatalf("precomposed submission should match a decomposed config, got %v", err)
+	}
+	if err := svc.ValidateBasic("admin", "e\u0301"); err != nil {
+		t.Fatalf("decomposed submission should match a decomposed config, got %v", err)
+	}
+	if err := svc.ValidateBasic("admin", "wrong"); err == nil {
+		t.Fatal("expected a genuinely wrong password to be rejected")
+	}
+}
+
+func TestValidateBasic_NFCNormalizesConfiguredUsername(t *testing.T) {
+	t.Parallel()
+
+	svc, _, _ := newTestService(t, auth.Config{
+		Basic: auth.BasicConfig{Username: "e\u0301", Password: "secret"},
+	})
+
+	if err := svc.ValidateBasic("\u00e9", "secret"); err != nil {
+		t.Fatalf("precomposed username should match a decomposed config, got %v", err)
+	}
+	if err := svc.ValidateBasic("other", "secret"); err == nil {
+		t.Fatal("expected a wrong username to be rejected")
+	}
+}

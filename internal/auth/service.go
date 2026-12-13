@@ -7,6 +7,7 @@ import (
 	"github.com/android-sms-gateway/at-gateway/internal/storage"
 	gonanoid "github.com/matoous/go-nanoid/v2"
 	"go.uber.org/zap"
+	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -37,7 +38,10 @@ func NewService(config Config, storageSvc *storage.Service, logger *zap.Logger) 
 }
 
 func (s *Service) ValidateBasic(username, password string) error {
-	if subtle.ConstantTimeCompare([]byte(username), []byte(s.resolveUsername())) == 0 {
+	username = normalizeCanonical(username)
+	password = normalizeCanonical(password)
+
+	if subtle.ConstantTimeCompare([]byte(username), []byte(normalizeCanonical(s.resolveUsername()))) == 0 {
 		return ErrInvalidCredentials
 	}
 
@@ -46,11 +50,24 @@ func (s *Service) ValidateBasic(username, password string) error {
 		return err
 	}
 
-	if subtle.ConstantTimeCompare([]byte(password), []byte(passwordHash)) == 0 {
+	if subtle.ConstantTimeCompare([]byte(password), []byte(normalizeCanonical(passwordHash))) == 0 {
 		return ErrInvalidCredentials
 	}
 
 	return nil
+}
+
+// normalizeCanonical returns s in Unicode NFC form. A credential that is
+// already normal is returned unchanged, so the common ASCII case costs no work.
+// Fiber v3 NFC-normalizes decoded credentials before invoking the Authorizer;
+// the configured and stored values must meet them on the same footing or a
+// canonically-equivalent pair would never match.
+func normalizeCanonical(s string) string {
+	if norm.NFC.IsNormalString(s) {
+		return s
+	}
+
+	return norm.NFC.String(s)
 }
 
 func (s *Service) resolveUsername() string {
