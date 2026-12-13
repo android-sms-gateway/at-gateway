@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"strings"
 	"time"
 
 	"github.com/android-sms-gateway/at-gateway/internal/db"
@@ -44,9 +45,18 @@ func newInboundModel(message IncomingMessage, now time.Time) *inboxModel {
 		Sender:     message.Sender,
 		Recipient:  message.Recipient,
 		SimNumber:  message.SimNumber,
-		Content:    message.Content,
+		Content:    stripNULBytes(message.Content),
 		ReceivedAt: message.ReceivedAt,
 	}
+}
+
+// stripNULBytes removes every NUL (0x00) byte from s. SQLite TEXT cannot carry
+// a NUL and bun v1.3.0 fails an insert closed on one - the v1.2.18 behavior
+// silently dropped it - so stripping at the persistence boundary keeps the row
+// storable and reproduces the stored value the gateway has always written.
+// Text without a NUL is returned unchanged.
+func stripNULBytes(s string) string {
+	return strings.ReplaceAll(s, "\x00", "")
 }
 
 // toDomain maps the persisted model onto the domain message.

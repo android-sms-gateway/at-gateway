@@ -158,6 +158,47 @@ func TestRepository_InsertIgnoresTheSameIdentity(t *testing.T) {
 	}
 }
 
+// TestRepository_InsertStripsEmbeddedNUL pins the NUL-safe storage contract: an
+// inbound SMS whose decoded text carries a NUL byte (0x00) is stored with the
+// NUL removed - reproducing the value bun wrote before v1.3.0 rejected it - so
+// the row lands and reads back, while ordinary text is left untouched.
+func TestRepository_InsertStripsEmbeddedNUL(t *testing.T) {
+	t.Parallel()
+
+	repo := inbox.NewRepository(newInboundDB(t))
+	ctx := context.Background()
+
+	deviceID := "device-nul"
+	message := newStoredMessage(
+		"nul-message-id",
+		deviceID,
+		smsgateway.IncomingMessageTypeSMS,
+		"A\x00B",
+		inboxBase(),
+	)
+
+	inserted, err := repo.Insert(ctx, message)
+	if err != nil {
+		t.Fatalf("insert NUL-containing message: %v", err)
+	}
+	if !inserted {
+		t.Fatal("insert inserted = false, want true - the row must be stored")
+	}
+
+	rows, total, err := repo.List(ctx, inbox.ListOptions{
+		Filter: &inbox.ListFilter{DeviceID: &deviceID, Types: allTypes()},
+	})
+	if err != nil {
+		t.Fatalf("list messages: %v", err)
+	}
+	if total != 1 || len(rows) != 1 {
+		t.Fatalf("rows = %d, total = %d, want 1 row and total 1", len(rows), total)
+	}
+	if got := rows[0].Content; got != "AB" {
+		t.Errorf("stored content = %q, want %q (NUL stripped)", got, "AB")
+	}
+}
+
 // TestRepository_ListCountsBeforePagination pins the listing contract: the
 // page holds at most `limit` rows, the total is the count of ALL matching
 // rows, and the order is received_at DESC with the rowid breaking the tie.
