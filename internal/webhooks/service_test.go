@@ -3,9 +3,14 @@ package webhooks_test
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -1096,4 +1101,313 @@ func TestMetrics_Mutators(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestReplace_AcceptsBothLegacyAndMessageEventNames pins T5 AC1: registration
+// validation accepts every legacy sms:* AND message:* name through the
+// client-go event list (exact membership, no alias matching), persists one
+// row per name, and echoes a generated id. Unknown-name rejection stays
+// covered by TestReplace_InvalidEvent.
+func TestReplace_AcceptsBothLegacyAndMessageEventNames(t *testing.T) {
+	t.Parallel()
+
+	svc, _ := newService(t)
+	ctx := context.Background()
+
+	names := []smsgateway.WebhookEvent{
+		"sms:sent",
+		"sms:delivered",
+		"sms:failed",
+		"sms:cancelled",
+		"message:sent",
+		"message:delivered",
+		"message:failed",
+		"message:cancelled",
+	}
+	for _, name := range names {
+		if !smsgateway.IsValidWebhookEvent(name) {
+			t.Errorf("IsValidWebhookEvent(%q) = false, want true (validation accepts both families)", name)
+		}
+
+		webhook := newWebhookDTO("", nil, "https://example.com/"+name, name)
+		if err := svc.Replace(ctx, webhook); err != nil {
+			t.Fatalf("replace %q: %v", name, err)
+		}
+		if webhook.ID == "" {
+			t.Fatalf("replace %q did not generate an id", name)
+		}
+	}
+
+	got, err := svc.Select(ctx)
+	if err != nil {
+		t.Fatalf("select: %v", err)
+	}
+	if len(got) != len(names) {
+		t.Fatalf("registry rows = %d, want %d (both families persisted)", len(got), len(names))
+	}
+	seen := make(map[smsgateway.WebhookEvent]int, len(got))
+	for _, row := range got {
+		seen[row.Event]++
+	}
+	for _, name := range names {
+		if seen[name] != 1 {
+			t.Errorf("registry rows for %q = %d, want exactly 1 with the exact name", name, seen[name])
+		}
+	}
+}
+
+// TestEmit_ResolvesBothNameFamiliesByExactEquality pins T5 registration/lookup
+// behavior: both families register side by side, one dual emission serves each
+// row exactly its own family's envelope, single-name emissions resolve only
+// the exact matching row (no alias bridging), and the legacy registry row's
+// stored event string is never rewritten by message:* activity.
+func TestEmit_ResolvesBothNameFamiliesByExactEquality(t *testing.T) {
+	t.Parallel()
+
+	svc, _, repo := newServiceFixture(t, webhooks.Config{
+		RetryCount: 0,
+		SigningKey: testFixtureSigningKey,
+		Queue: webhooks.QueueConfig{
+			BatchSize:              0,
+			RequestTimeout:         0,
+			DialTimeout:            0,
+			RetryBaseDelay:         0,
+			IdleDelay:              0,
+			StuckProcessingTimeout: 0,
+			CleanupRetention:       0,
+		},
+	})
+	ctx := context.Background()
+
+	registrations := []struct {
+		id    string
+		event smsgateway.WebhookEvent
+	}{
+		{"legacy-row", "sms:sent"},
+		{"message-row", smsgateway.WebhookEventMessageSent},
+		{"unrelated-row", smsgateway.WebhookEventSmsReceived},
+	}
+	for _, reg := range registrations {
+		if err := svc.Replace(
+			ctx,
+			newWebhookDTO(reg.id, nil, "https://example.com/"+reg.id, reg.event),
+		); err != nil {
+			t.Fatalf("replace %s (%q): %v", reg.id, reg.event, err)
+		}
+	}
+
+	// queuedEventCounts reads every due queue item and counts decoded envelope
+	// events per webhook id: (webhook id -> event name -> occurrences).
+	queuedEventCounts := func(t *testing.T) map[string]map[smsgateway.WebhookEvent]int {
+		t.Helper()
+
+		items, err := repo.DueItems(context.Background(), time.Now().Add(time.Hour), 32)
+		if err != nil {
+			t.Fatalf("read queued items: %v", err)
+		}
+		counts := make(map[string]map[smsgateway.WebhookEvent]int, len(items))
+		for _, item := range items {
+			var envelope struct {
+				Event smsgateway.WebhookEvent `json:"event"`
+			}
+			if decodeErr := json.Unmarshal([]byte(item.Payload), &envelope); decodeErr != nil {
+				t.Fatalf("decode envelope for webhook %s: %v", item.WebhookID, decodeErr)
+			}
+			if counts[item.WebhookID] == nil {
+				counts[item.WebhookID] = map[smsgateway.WebhookEvent]int{}
+			}
+			counts[item.WebhookID][envelope.Event]++
+		}
+		return counts
+	}
+	assertCounts := func(stage string, want map[string]map[smsgateway.WebhookEvent]int) {
+		t.Helper()
+
+		got := queuedEventCounts(t)
+		if len(got) != len(want) {
+			t.Fatalf("%s: queued webhooks = %v, want %v", stage, got, want)
+		}
+		for id, wantEvents := range want {
+			gotEvents, ok := got[id]
+			if !ok {
+				t.Fatalf("%s: queued webhooks = %v, missing %s", stage, got, id)
+			}
+			if len(gotEvents) != len(wantEvents) {
+				t.Fatalf("%s: events for %s = %v, want %v", stage, id, gotEvents, wantEvents)
+			}
+			for event, wantCount := range wantEvents {
+				if gotEvents[event] != wantCount {
+					t.Errorf(
+						"%s: count for %s/%q = %d, want %d",
+						stage, id, event, gotEvents[event], wantCount,
+					)
+				}
+			}
+		}
+	}
+
+	// Dual emission serves each family exactly once, to its own row.
+	svc.EmitMessageSent(webhooks.MessageEvent{
+		MessageID: "m-dual",
+		At:        time.Now().UTC(),
+	})
+	assertCounts("after dual emission", map[string]map[smsgateway.WebhookEvent]int{
+		"legacy-row":  {"sms:sent": 1},
+		"message-row": {smsgateway.WebhookEventMessageSent: 1},
+	})
+
+	// Exact-equality lookups: a legacy-only emission resolves only the legacy
+	// row; a message-only emission resolves only the message row.
+	svc.EmitForTest("sms:sent", webhooks.MessageEvent{MessageID: "m-legacy", At: time.Now().UTC()})
+	assertCounts("after legacy-only emission", map[string]map[smsgateway.WebhookEvent]int{
+		"legacy-row":  {"sms:sent": 2},
+		"message-row": {smsgateway.WebhookEventMessageSent: 1},
+	})
+
+	svc.EmitForTest("message:sent", webhooks.MessageEvent{MessageID: "m-message", At: time.Now().UTC()})
+	assertCounts("after message-only emission", map[string]map[smsgateway.WebhookEvent]int{
+		"legacy-row":  {"sms:sent": 2},
+		"message-row": {smsgateway.WebhookEventMessageSent: 2},
+	})
+
+	// Registry rows stay byte-untouched: exact original event strings.
+	got, err := svc.Select(ctx)
+	if err != nil {
+		t.Fatalf("select: %v", err)
+	}
+	if len(got) != len(registrations) {
+		t.Fatalf("registry rows after emission = %d, want %d", len(got), len(registrations))
+	}
+	for _, reg := range registrations {
+		found := false
+		for _, row := range got {
+			if row.ID != reg.id {
+				continue
+			}
+			found = true
+			if row.Event != reg.event {
+				t.Errorf(
+					"registry row %s event = %q, want untouched %q",
+					reg.id, row.Event, reg.event,
+				)
+			}
+		}
+		if !found {
+			t.Errorf("registry row %s missing after emission", reg.id)
+		}
+	}
+}
+
+// legacyQueuedEnvelope is a pre-upgrade queue payload: a legacy sms:sent
+// envelope stored before message:* existed. Delivery must POST these exact
+// bytes and sign them as-is - no rewrite, no event rename, no re-marshal.
+const legacyQueuedEnvelope = `{"id":"legacy-env-1","webhookId":"legacy-registry-row","event":"sms:sent","deviceId":"PyDmBQZZXYmyxMwED8Fzy","payload":{"messageId":"msg-legacy-1","phoneNumber":"+79990001234","sender":"+79990009999","sentAt":"2026-09-25T12:00:00Z"}}`
+
+// persistedLegacySigningKey is seeded through the settings row so the worker
+// resolves the PERSISTED key (stored beats configured) and the test proves the
+// signature verifies against that key specifically, not the config default.
+const persistedLegacySigningKey = "legacy-persisted-key"
+
+// TestRun_LegacyQueuedEnvelopeDeliversWithUnmodifiedSignature is the T5
+// backward-compat proof: a legacy sms:sent envelope seeded before this task
+// delivers byte-identical, keeps its legacy event name, and carries an
+// X-Signature that independently verifies as HMAC-SHA256 over the raw stored
+// bytes with the persisted signing key - no payload rewrite and no signature
+// recompute anywhere in the path.
+func TestRun_LegacyQueuedEnvelopeDeliversWithUnmodifiedSignature(t *testing.T) {
+	t.Parallel()
+
+	log := &requestLog{
+		mu:       sync.Mutex{},
+		requests: []capturedRequest{},
+	}
+	server := newRequestServer(t, log, func(int) int { return http.StatusOK }, nil)
+	fixture := newRunFixture(t, runConfig(1))
+
+	if err := settings.NewRepository(fixture.db).
+		Set(context.Background(), "webhooks.signing_key", persistedLegacySigningKey); err != nil {
+		t.Fatalf("seed persisted signing key: %v", err)
+	}
+
+	now := time.Now().UTC()
+	legacyItem := newQueueItem(
+		"legacy-delivery",
+		"legacy-registry-row",
+		server.URL,
+		legacyQueuedEnvelope,
+		now.Add(-time.Hour),
+		now.Add(-time.Hour),
+	)
+	if err := fixture.repo.Enqueue(context.Background(), legacyItem); err != nil {
+		t.Fatalf("enqueue legacy envelope: %v", err)
+	}
+
+	worker := startWorker(t, fixture.service)
+	waitForStatus(t, fixture, "legacy-delivery", webhooks.QueueStatusCompleted)
+	worker.stop(t)
+
+	requests := log.snapshot()
+	if len(requests) != 1 {
+		t.Fatalf("POST count = %d, want 1", len(requests))
+	}
+	delivered := requests[0]
+
+	// 1. Delivered bytes are the seeded legacy bytes, byte-for-byte.
+	if string(delivered.body) != legacyQueuedEnvelope {
+		t.Errorf(
+			"delivered body = %q, want byte-identical seeded envelope %q",
+			delivered.body, legacyQueuedEnvelope,
+		)
+	}
+
+	// 2. The stored queue row is untouched after delivery (no rewrite).
+	stored := loadQueueItem(t, fixture.db, "legacy-delivery")
+	if stored.Payload != legacyQueuedEnvelope {
+		t.Errorf(
+			"stored payload after delivery = %q, want unmodified %q",
+			stored.Payload, legacyQueuedEnvelope,
+		)
+	}
+
+	// 3. The legacy event name survives delivery - never renamed to message:*.
+	var envelope struct {
+		Event smsgateway.WebhookEvent `json:"event"`
+	}
+	if decodeErr := json.Unmarshal(delivered.body, &envelope); decodeErr != nil {
+		t.Fatalf("decode delivered envelope: %v", decodeErr)
+	}
+	if envelope.Event != "sms:sent" {
+		t.Errorf("delivered event = %q, want legacy %q", envelope.Event, "sms:sent")
+	}
+
+	// 4. X-Signature verifies against the PERSISTED key over the raw bytes.
+	if delivered.timestamp == "" {
+		t.Fatal("delivered request has no X-Timestamp")
+	}
+	wantSignature := hmacSHA256Hex(persistedLegacySigningKey, delivered.body, delivered.timestamp)
+	if delivered.signature != wantSignature {
+		t.Errorf(
+			"X-Signature = %q, want %q (HMAC-SHA256 over raw stored bytes with persisted key)",
+			delivered.signature, wantSignature,
+		)
+	}
+	// The configured key must NOT have produced this signature: the persisted
+	// settings-row key took precedence.
+	configuredSignature := hmacSHA256Hex(testSigningKey, delivered.body, delivered.timestamp)
+	if delivered.signature == configuredSignature {
+		t.Errorf(
+			"X-Signature matches the configured key signature %q, want the persisted key to win",
+			configuredSignature,
+		)
+	}
+}
+
+// hmacSHA256Hex recomputes the wire signature independently of the production
+// signer: bare lowercase hex HMAC-SHA256 over body concatenated with the
+// unix-seconds timestamp.
+func hmacSHA256Hex(key string, body []byte, timestamp string) string {
+	mac := hmac.New(sha256.New, []byte(key))
+	_, _ = mac.Write(body)
+	_, _ = mac.Write([]byte(timestamp))
+	return hex.EncodeToString(mac.Sum(nil))
 }
