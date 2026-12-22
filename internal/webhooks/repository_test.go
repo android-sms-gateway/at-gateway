@@ -718,6 +718,50 @@ func TestSelectByEvent_Filters(t *testing.T) {
 	}
 }
 
+// TestSelectByEvent_LegacyAndMessageNamesExactMatch pins strategy B at the
+// persistence layer: the event filter is exact equality, so with all four
+// legacy sms:* and message:* families seeded side by side each name resolves
+// only its own single row - no alias bridging between the families.
+func TestSelectByEvent_LegacyAndMessageNamesExactMatch(t *testing.T) {
+	t.Parallel()
+
+	repo, _, _ := newPersistence(t)
+	ctx := context.Background()
+
+	families := [][2]smsgateway.WebhookEvent{
+		{"sms:sent", smsgateway.WebhookEventMessageSent},
+		{"sms:delivered", smsgateway.WebhookEventMessageDelivered},
+		{"sms:failed", smsgateway.WebhookEventMessageFailed},
+		{"sms:cancelled", smsgateway.WebhookEventMessageCancelled},
+	}
+	for _, family := range families {
+		for _, name := range family {
+			row := newWebhook("w-"+name, "", "https://example.com/"+name, name)
+			if err := repo.Replace(ctx, row); err != nil {
+				t.Fatalf("replace %q: %v", name, err)
+			}
+		}
+	}
+
+	for _, family := range families {
+		for _, name := range family {
+			got, err := repo.SelectByEvent(ctx, name)
+			if err != nil {
+				t.Fatalf("select by %q: %v", name, err)
+			}
+			if len(got) != 1 {
+				t.Fatalf("select by %q = %d rows, want exactly 1 (exact match only)", name, len(got))
+			}
+			if got[0].Event != name {
+				t.Errorf("select by %q returned event %q, want exactly that name", name, got[0].Event)
+			}
+			if wantID := "w-" + name; got[0].ID != wantID {
+				t.Errorf("select by %q returned id %q, want %q", name, got[0].ID, wantID)
+			}
+		}
+	}
+}
+
 // TestDelete_UnknownIDIsNoop verifies AC3 idempotent delete: an unknown ext_id
 // succeeds without touching existing rows.
 func TestDelete_UnknownIDIsNoop(t *testing.T) {
