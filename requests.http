@@ -132,7 +132,7 @@ POST {{baseURL}}/api/v1/webhooks HTTP/1.1
 Authorization: Basic sms:{{basicPassword}}
 Content-Type: application/json
 
-{"url":"https://127.0.0.1:9099/hook","event":"sms:sent"}
+{"url":"https://127.0.0.1:9099/hook","event":"message:sent"}
 
 ###
 # Invalid event -> 400 {"message":"validation failed: _: validation failed: invalid event type","code":400,"details":[{"field":"_","tag":"","message":"validation failed: invalid event type"}]}
@@ -148,7 +148,7 @@ POST {{baseURL}}/api/v1/webhooks HTTP/1.1
 Authorization: Basic sms:{{basicPassword}}
 Content-Type: application/json
 
-{"url":"not-a-url","event":"sms:sent"}
+{"url":"not-a-url","event":"message:sent"}
 
 ###
 @webhookID={{postWebhook.response.body.$.id}}
