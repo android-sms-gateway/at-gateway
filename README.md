@@ -32,9 +32,9 @@ The AT Gateway manages the full lifecycle of an AT-command modem connected over 
 - AT-command modem bring-up: `AT`, `ATE0`, `+CMEE=1`, `+CMGF=0` (PDU), `+CNMI=2,1,0,1,0`, `+CPIN?` READY gate
 - Modem state machine with reconnect handling, per-command timeouts, and a retained-entry store sweep (`AT+CMGL=4`)
 - Outgoing SMS: persistent FIFO queue (`202 Accepted` + `Location`), automatic multi-part concatenation (GSM-7 / UCS-2), E.164 phone validation, `scheduleAt`/`validUntil` scheduling, cancellation
-- Delivery reports (`+CDS`) mapped to `sms:delivered` / `sms:failed` webhook events
+- Delivery reports (`+CDS`) mapped to `message:delivered` / `message:failed` webhook events (legacy `sms:*` counterparts still emitted)
 - Incoming SMS pipeline: `+CMTI` → `AT+CMGR` → inbox → `AT+CMGD`, multi-part reassembly, `GET /inbox` and `POST /inbox/refresh` webhook replay
-- Webhooks: registry API, HMAC-SHA256 signing (`X-Signature` + `X-Timestamp`), persistent queue with exponential retry; events `sms:sent`, `sms:delivered`, `sms:failed`, `sms:cancelled`, `sms:received`, `sms:data-received`, `app:started`, `system:ping`
+- Webhooks: registry API, HMAC-SHA256 signing (`X-Signature` + `X-Timestamp`), persistent queue with exponential retry; events `message:sent`, `message:delivered`, `message:failed`, `message:cancelled` (legacy `sms:*` outgoing names are deprecated but still emitted), `sms:received`, `sms:data-received`, `app:started`, `system:ping`
 - Signal quality polling and Prometheus metrics (`/metrics`)
 - Local device identity: a stable device ID minted on first boot and persisted in `data/storage.json`
 - Unified HTTP API with HTTP Basic auth and Swagger/OpenAPI docs
